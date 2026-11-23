@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acta Ledger</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;background:#0b0d13;color:#eef0f6;font:15px/1.5 ui-sans-serif,system-ui,sans-serif}
+  .wrap{max-width:820px;margin:0 auto;padding:40px 20px}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:#9aa3b6;margin:0 0 24px}
+  form{display:flex;gap:8px;margin-bottom:20px}
+  input{flex:1;background:#06070b;border:1px solid rgba(255,255,255,.16);color:#eef0f6;border-radius:8px;padding:10px 12px;font:14px ui-monospace,monospace}
+  button{background:#e8b04b;color:#2a1f06;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer}
+  .card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:18px;margin-bottom:16px}
+  .id{font:13px ui-monospace,monospace;color:#e8b04b}
+  .name{font-size:20px;font-weight:700;margin:2px 0}
+  .chip{display:inline-block;font:12px ui-monospace,monospace;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);border-radius:6px;padding:4px 8px;margin:4px 6px 0 0}
+  .row{display:grid;grid-template-columns:40px 1fr auto;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13.5px}
+  .seq{font:12px ui-monospace,monospace;color:#6b7488}
+  .tag{font:11px ui-monospace,monospace;font-weight:600;padding:3px 8px;border-radius:6px;height:fit-content}
+  .ok{color:#4bc08a;background:rgba(75,192,138,.12)}.no{color:#e86a52;background:rgba(232,106,82,.12)}
+  .hash{font:11px ui-monospace,monospace;color:#6b7488}
+  .verify{font:13px ui-monospace,monospace;padding:10px 12px;border-radius:8px;margin-bottom:16px}
+  .vok{color:#4bc08a;background:rgba(75,192,138,.1)}.vno{color:#e86a52;background:rgba(232,106,82,.1)}
+  .muted{color:#9aa3b6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Acta Ledger</h1>
+  <p class="sub">Look up any agent passport and see everything it has done.</p>
+  <form id="f"><input id="q" placeholder="AC-XXXXXX" autocomplete="off"><button>Look up</button></form>
+  <div id="out"></div>
+</div>
+<script>
+const out = document.getElementById("out");
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("q").value.trim();
+  if (!id) return;
+  out.innerHTML = '<p class="muted">Loading…</p>';
+  try {
+    const [a, v] = await Promise.all([
+      fetch("/a/" + encodeURIComponent(id)).then(r => r.json()),
+      fetch("/v1/passports/" + encodeURIComponent(id) + "/verify").then(r => r.json()).catch(() => null),
+    ]);
+    if (a.error) { out.innerHTML = '<p class="muted">' + a.error + '</p>'; return; }
+    const p = a.passport;
+    const rows = (a.receipts || []).map(r => `
+      <div class="row">
+        <span class="seq">#${r.seq}</span>
+        <div><b>${r.action}</b> <span class="muted">${r.reason || ""}</span>
+          <div class="hash">receipt ${String(r.hash).slice(0,16)}…</div></div>
+        <span class="tag ${r.result === "allowed" ? "ok" : "no"}">${r.result}</span>
+      </div>`).join("");
+    const vclass = v && v.ok ? "vok" : "vno";
+    const vtext = v ? (v.ok ? "✓ chain intact and signed" : "✗ " + v.reason + " at #" + v.brokenAt) : "verify unavailable";
+    out.innerHTML = `
+      <div class="card">
+        <div class="id">${p.id}</div>
+        <div class="name">${p.name || ""}</div>
+        <div class="muted">${p.owner || ""} · ${a.usage ? a.usage.total + " actions" : ""}</div>
+        <div>${(p.scopes || []).map(s => '<span class="chip">' + s + '</span>').join("")}</div>
+      </div>
+      <div class="verify ${vclass}">${vtext}</div>
+      <div class="card">${rows || '<p class="muted">No actions yet.</p>'}</div>`;
+  } catch (err) {
+    out.innerHTML = '<p class="muted">Error: ' + err.message + '</p>';
+  }
+});
+</script>
+</body>
+</html>

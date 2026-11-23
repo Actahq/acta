@@ -1,0 +1,29 @@
+# Acta — Postgres + ledger API, one command:  docker compose up
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: acta
+      POSTGRES_PASSWORD: acta
+      POSTGRES_DB: acta
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acta"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://acta:acta@db:5432/acta
+      API_KEYS: devkey
+      PORT: "4000"
+    ports: ["4000:4000"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,0 +1,20 @@
+{
+  "name": "@acta/ledger",
+  "version": "0.1.0",
+  "description": "Acta ledger backend: receives signed receipts, enforces the hash chain, and serves the public ledger.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "e2e": "node test/e2e.js",
+    "verify:test": "node test/verify.test.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

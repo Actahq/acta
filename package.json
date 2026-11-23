@@ -1,0 +1,31 @@
+{
+  "name": "@acta/agent",
+  "version": "0.1.0",
+  "description": "Give every AI agent a verifiable passport and a tamper-evident, public action log. The guardrail layer for autonomous agents.",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": ["src"],
+  "scripts": {
+    "test": "node test/smoke.test.js",
+    "example": "node examples/basic.js"
+  },
+  "keywords": [
+    "ai-agents",
+    "agent",
+    "audit-log",
+    "observability",
+    "guardrails",
+    "compliance",
+    "ai-safety",
+    "mcp"
+  ],
+  "author": "Acta",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
