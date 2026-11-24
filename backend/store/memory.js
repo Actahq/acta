@@ -35,6 +35,13 @@ export function createMemoryStore() {
       return [...(receipts.get(passportId) || [])];
     },
 
+    async recent(limit = 20) {
+      const all = [];
+      for (const list of receipts.values()) for (const r of list) all.push(r);
+      all.sort((a, b) => (a.ts < b.ts ? 1 : -1));
+      return all.slice(0, limit).map((r) => ({ ...r, agent: (passports.get(r.passportId) || {}).name || null }));
+    },
+
     async bumpUsage(passportId, result) {
       const day = new Date().toISOString().slice(0, 10);
       const key = `${day}:${passportId}`;

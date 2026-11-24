@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { createStore } from "./store/index.js";
 import { checkReceipt, verifyChain } from "./verify.js";
+import { seedStore } from "./seed-data.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 4000;
@@ -26,8 +27,29 @@ const API_KEYS = new Set((process.env.API_KEYS || "devkey").split(",").map((s) =
 const store = createStore();
 await store.init();
 
+// One-click demo data: set SEED=true and the ledger fills itself on first boot
+// (only if it's empty, so it never duplicates).
+if (process.env.SEED === "true") {
+  const existing = await store.recent(1);
+  if (existing.length === 0) {
+    const { passports, receipts } = await seedStore(store);
+    console.log(`Seeded demo data: ${passports} passports, ${receipts} receipts.`);
+  }
+}
+
 const app = express();
 app.use(express.json({ limit: "256kb" }));
+
+// CORS: the public ledger is readable from anywhere (it's public data).
+// Writes still require an API key, so allowing any origin here is safe.
+app.use((req, res, next) => {
+  res.header("Access-Control-Allow-Origin", "*");
+  res.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+
 app.use(express.static(join(__dirname, "public")));
 
 function requireKey(req, res, next) {
@@ -38,6 +60,12 @@ function requireKey(req, res, next) {
 }
 
 app.get("/healthz", (_req, res) => res.json({ ok: true, store: store.kind }));
+
+// Public: the most recent activity across all agents (for a live ledger feed).
+app.get("/v1/recent", async (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 20, 100);
+  res.json({ receipts: await store.recent(limit) });
+});
 
 // Publish a passport.
 app.post("/v1/passports", requireKey, async (req, res) => {

@@ -62,6 +62,14 @@ export function createPostgresStore(connectionString) {
       return rows.map((row) => JSON.parse(row.raw));
     },
 
+    async recent(limit = 20) {
+      const { rows } = await pool.query(
+        `select r.raw, p.name from receipts r join passports p on p.id = r.passport_id
+         order by r.received_at desc limit $1`, [limit]
+      );
+      return rows.map((row) => ({ ...JSON.parse(row.raw), agent: row.name }));
+    },
+
     async bumpUsage(passportId, result) {
       const col = result === "allowed" ? "allowed_count" : "blocked_count";
       await pool.query(

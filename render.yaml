@@ -1,0 +1,19 @@
+# Render blueprint for the Acta ledger API.
+# In Render: New + → Blueprint → connect the Actahq/acta repo → it reads this file.
+# You'll be asked for DATABASE_URL (paste your Supabase connection string).
+services:
+  - type: web
+    name: acta-ledger
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false        # Render will prompt you — paste your Supabase URL
+      - key: API_KEYS
+        generateValue: true # Render makes a random write key; copy it for seeding
+      - key: SEED
+        value: "true"       # fills the ledger with demo data on first boot
