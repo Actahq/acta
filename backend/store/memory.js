@@ -2,16 +2,30 @@
 // Great for local dev and demos; swap to Postgres (DATABASE_URL) for production.
 
 export function createMemoryStore() {
-  const passports = new Map();      // id -> passport (public view)
+  const passports = new Map();      // id -> { ...passport, account_id }
   const receipts = new Map();       // id -> receipt[]
   const usage = new Map();          // `${day}:${id}` -> {allowed, blocked}
+  const accounts = new Map();       // id -> { id, name, createdAt }
+  const keyIndex = new Map();       // keyHash -> accountId
 
   return {
     kind: "memory",
     async init() {},
 
-    async putPassport(p) {
-      passports.set(p.id, p);
+    async createAccount(acct) {
+      accounts.set(acct.id, acct);
+      return acct;
+    },
+    async addKey(accountId, keyHash) {
+      keyIndex.set(keyHash, accountId);
+    },
+    async getAccountByKeyHash(keyHash) {
+      const id = keyIndex.get(keyHash);
+      return id ? accounts.get(id) || null : null;
+    },
+
+    async putPassport(p, accountId = null) {
+      passports.set(p.id, { ...p, account_id: accountId });
       if (!receipts.has(p.id)) receipts.set(p.id, []);
       return p;
     },

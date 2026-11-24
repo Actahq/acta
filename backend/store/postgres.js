@@ -24,19 +24,42 @@ export function createPostgresStore(connectionString) {
       await pool.query(sql);
     },
 
-    async putPassport(p) {
+    async createAccount(acct) {
       await pool.query(
-        `insert into passports (id, name, owner, scopes, public_key, created_at, raw)
-         values ($1,$2,$3,$4,$5,$6,$7)
-         on conflict (id) do update set name=$2, owner=$3, scopes=$4, public_key=$5, raw=$7`,
-        [p.id, p.name, p.owner, JSON.stringify(p.scopes), p.publicKey, p.createdAt, JSON.stringify(p)]
+        `insert into accounts (id, name, created_at) values ($1,$2,$3) on conflict (id) do nothing`,
+        [acct.id, acct.name, acct.createdAt]
+      );
+      return acct;
+    },
+    async addKey(accountId, keyHash) {
+      await pool.query(
+        `insert into api_keys (key_hash, account_id) values ($1,$2) on conflict (key_hash) do nothing`,
+        [keyHash, accountId]
+      );
+    },
+    async getAccountByKeyHash(keyHash) {
+      const { rows } = await pool.query(
+        `select a.id, a.name from accounts a join api_keys k on k.account_id = a.id where k.key_hash = $1`,
+        [keyHash]
+      );
+      return rows[0] || null;
+    },
+
+    async putPassport(p, accountId = null) {
+      await pool.query(
+        `insert into passports (id, name, owner, scopes, public_key, created_at, raw, account_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8)
+         on conflict (id) do update set name=$2, owner=$3, scopes=$4, public_key=$5, raw=$7,
+           account_id = coalesce(passports.account_id, $8)`,
+        [p.id, p.name, p.owner, JSON.stringify(p.scopes), p.publicKey, p.createdAt, JSON.stringify(p), accountId]
       );
       return p;
     },
 
     async getPassport(id) {
-      const { rows } = await pool.query(`select raw from passports where id=$1`, [id]);
-      return rows[0] ? JSON.parse(rows[0].raw) : null;
+      const { rows } = await pool.query(`select raw, account_id from passports where id=$1`, [id]);
+      if (!rows[0]) return null;
+      return { ...JSON.parse(rows[0].raw), account_id: rows[0].account_id };
     },
 
     async lastReceipt(passportId) {

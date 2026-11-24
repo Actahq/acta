@@ -14,6 +14,7 @@
 import express from "express";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { randomBytes, createHash } from "node:crypto";
 import { createStore } from "./store/index.js";
 import { checkReceipt, verifyChain } from "./verify.js";
 import { seedStore } from "./seed-data.js";
@@ -21,8 +22,13 @@ import { seedStore } from "./seed-data.js";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 4000;
 
-// MVP auth: comma-separated keys in API_KEYS (default "devkey" for local runs).
-const API_KEYS = new Set((process.env.API_KEYS || "devkey").split(",").map((s) => s.trim()).filter(Boolean));
+// Admin keys (ours, for seeding/ops): comma-separated in API_KEYS. Separate from
+// the per-account keys that real users sign up for below.
+const ADMIN_KEYS = new Set((process.env.API_KEYS || "devkey").split(",").map((s) => s.trim()).filter(Boolean));
+
+const genId = (prefix) => prefix + "_" + randomBytes(9).toString("hex");
+const newApiKey = () => "acta_sk_" + randomBytes(24).toString("hex");
+const hashKey = (raw) => createHash("sha256").update(raw).digest("hex");
 
 const store = createStore();
 await store.init();
@@ -52,14 +58,35 @@ app.use((req, res, next) => {
 
 app.use(express.static(join(__dirname, "public")));
 
-function requireKey(req, res, next) {
-  const auth = req.get("authorization") || "";
-  const key = auth.replace(/^Bearer\s+/i, "").trim();
-  if (!API_KEYS.has(key)) return res.status(401).json({ error: "missing or invalid API key" });
+// Resolve the caller from their API key. An admin key acts as account "admin"
+// (can write for any passport — used for seeding/ops). Otherwise the key is
+// looked up among per-account keys, and the account is attached to the request.
+async function requireKey(req, res, next) {
+  const key = (req.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!key) return res.status(401).json({ error: "missing API key" });
+  if (ADMIN_KEYS.has(key)) { req.account = { id: "admin", admin: true }; return next(); }
+  const account = await store.getAccountByKeyHash(hashKey(key));
+  if (!account) return res.status(401).json({ error: "invalid API key" });
+  req.account = { id: account.id, name: account.name, admin: false };
   next();
 }
 
 app.get("/healthz", (_req, res) => res.json({ ok: true, store: store.kind }));
+
+// Self-serve: create an account and get an API key (shown once). This is the
+// write credential an agent/developer uses to publish passports and receipts.
+app.post("/v1/accounts", async (req, res) => {
+  const name = (req.body && req.body.name ? String(req.body.name) : "").slice(0, 120) || "unnamed";
+  const account = { id: genId("acct"), name, createdAt: new Date().toISOString() };
+  await store.createAccount(account);
+  const apiKey = newApiKey();
+  await store.addKey(account.id, hashKey(apiKey));
+  res.status(201).json({
+    accountId: account.id,
+    apiKey,
+    note: "Save this key now — it is shown only once. Use it as a Bearer token for writes.",
+  });
+});
 
 // Public: the most recent activity across all agents (for a live ledger feed).
 app.get("/v1/recent", async (req, res) => {
@@ -73,10 +100,14 @@ app.post("/v1/passports", requireKey, async (req, res) => {
   if (!p || !p.id || !p.publicKey || !Array.isArray(p.scopes)) {
     return res.status(400).json({ error: "passport must include id, publicKey, scopes[]" });
   }
+  const existing = await store.getPassport(p.id);
+  if (existing && !req.account.admin && existing.account_id && existing.account_id !== req.account.id) {
+    return res.status(403).json({ error: "that passport id belongs to another account" });
+  }
   await store.putPassport({
     id: p.id, name: p.name, owner: p.owner, scopes: p.scopes,
     publicKey: p.publicKey, createdAt: p.createdAt || new Date().toISOString(),
-  });
+  }, req.account.id);
   res.status(201).json({ ok: true, url: `/a/${p.id}` });
 });
 
@@ -89,6 +120,11 @@ app.post("/v1/receipts", requireKey, async (req, res) => {
   const passport = await store.getPassport(r.passportId);
   if (!passport) return res.status(404).json({ error: `unknown passport ${r.passportId} — publish it first` });
 
+  // Ownership: a non-admin account may only write receipts for its own passports.
+  if (!req.account.admin && passport.account_id && passport.account_id !== req.account.id) {
+    return res.status(403).json({ error: "this passport belongs to another account" });
+  }
+
   const last = await store.lastReceipt(r.passportId);
   const check = checkReceipt(r, passport, last);
   if (!check.ok) return res.status(check.code).json({ error: check.reason });
@@ -100,8 +136,9 @@ app.post("/v1/receipts", requireKey, async (req, res) => {
 
 // Public: an agent's passport + full log.
 app.get("/a/:id", async (req, res) => {
-  const passport = await store.getPassport(req.params.id);
-  if (!passport) return res.status(404).json({ error: "passport not found" });
+  const stored = await store.getPassport(req.params.id);
+  if (!stored) return res.status(404).json({ error: "passport not found" });
+  const { account_id, ...passport } = stored; // never expose the owning account
   const receipts = await store.getReceipts(req.params.id);
   const usage = await store.getUsage(req.params.id);
   res.json({ passport, usage, receipts });
@@ -117,5 +154,5 @@ app.get("/v1/passports/:id/verify", async (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Acta ledger on :${PORT} (store: ${store.kind})`);
-  console.log(`API key(s): ${[...API_KEYS].join(", ")}`);
+  console.log(`Admin key(s): ${[...ADMIN_KEYS].join(", ")}`);
 });

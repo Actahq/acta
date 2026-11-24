@@ -1,5 +1,17 @@
 -- Acta ledger schema (Postgres). Applied automatically on server boot.
 
+create table if not exists accounts (
+  id          text primary key,
+  name        text,
+  created_at  text not null
+);
+
+create table if not exists api_keys (
+  key_hash    text primary key,          -- sha256 of the API key (never the key itself)
+  account_id  text not null references accounts(id),
+  created_at  timestamptz not null default now()
+);
+
 create table if not exists passports (
   id          text primary key,
   name        text not null,
@@ -8,8 +20,12 @@ create table if not exists passports (
   public_key  text not null,
   created_at  text not null,
   raw         text not null,              -- exact published passport (for fidelity)
+  account_id  text,                       -- the account that owns this passport
   published_at timestamptz not null default now()
 );
+
+-- for a DB created before accounts existed:
+alter table passports add column if not exists account_id text;
 
 create table if not exists receipts (
   passport_id text not null references passports(id),
