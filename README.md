@@ -11,13 +11,13 @@ AI agents are already moving money, sending email, and shipping code on their ow
 ## Install
 
 ```bash
-npm install @acta/agent
+npm install @actahq/agent
 ```
 
 ## Quickstart
 
 ```js
-import { Acta } from "@acta/agent";
+import { Acta } from "@actahq/agent";
 
 // 1. Register the agent — mints its public passport.
 const agent = Acta.register({
@@ -62,7 +62,7 @@ Three moving parts:
 
 Acta meets your agent wherever it lives:
 
-- **SDK** — `npm install @acta/agent`, wrap your tool calls (this repo, `src/`).
+- **SDK** — `npm install @actahq/agent`, wrap your tool calls (this repo, `src/`).
 - **MCP server** — drop it into any MCP host so the agent records actions through Acta (`mcp/`). See [`mcp/README.md`](./mcp/README.md).
 - **Git** — clone and self-host the whole layer.
 
@@ -84,7 +84,7 @@ await charge({ amount: 900 });                  // throws ScopeError, logged as 
 Point the ledger at your Acta service and every receipt is mirrored to the open ledger, where anyone can look up a passport and see the agent's full history:
 
 ```js
-import { Acta, LocalLedger } from "@acta/agent";
+import { Acta, LocalLedger } from "@actahq/agent";
 
 const ledger = new LocalLedger({
   file: "./ledger.jsonl",             // local, append-only
@@ -101,9 +101,9 @@ The agent never blocks on the ledger — mirroring is fire-and-forget and offlin
 ## Repo layout
 
 ```
-src/        core SDK (@acta/agent) — passport, policy, receipts, ledger
-mcp/        MCP server (@acta/mcp) — plug into any agent host
-backend/    ledger API (@acta/ledger) — ingest + public lookup + verify
+src/        core SDK (@actahq/agent) — passport, policy, receipts, ledger
+mcp/        MCP server (@actahq/mcp) — plug into any agent host
+backend/    ledger API (@actahq/ledger) — ingest + public lookup + verify
 examples/   runnable basic example
 test/       SDK smoke test
 docker-compose.yml   Postgres + API, one command

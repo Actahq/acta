@@ -1,8 +1,8 @@
-// @acta/agent — the guardrail layer for AI agents.
+// @actahq/agent — the guardrail layer for AI agents.
 //
 // Quickstart:
 //
-//   import { Acta } from "@acta/agent";
+//   import { Acta } from "@actahq/agent";
 //
 //   const agent = Acta.register({
 //     name: "ShopPilot",

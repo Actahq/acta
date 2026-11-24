@@ -1,5 +1,5 @@
 {
-  "name": "@acta/ledger",
+  "name": "@actahq/ledger",
   "version": "0.1.0",
   "description": "Acta ledger backend: receives signed receipts, enforces the hash chain, and serves the public ledger.",
   "type": "module",

@@ -1,4 +1,4 @@
-// Type definitions for @acta/agent
+// Type definitions for @actahq/agent
 
 export interface Passport {
   id: string;

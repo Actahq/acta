@@ -1,4 +1,4 @@
-# @acta/ledger — backend
+# @actahq/ledger — backend
 
 Receives signed receipts from agents, **verifies the hash chain before storing** (rejects anything forged, replayed, or out of order), and serves the public ledger.
 
@@ -42,7 +42,7 @@ Auth is a bearer API key for MVP (`API_KEYS` env, default `devkey`). Real per-ac
 
 ## Connect the SDK to it
 ```js
-import { Acta, LocalLedger } from "@acta/agent";
+import { Acta, LocalLedger } from "@actahq/agent";
 
 const agent = Acta.register({
   name: "ShopPilot",

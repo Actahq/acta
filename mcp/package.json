@@ -1,5 +1,5 @@
 {
-  "name": "@acta/mcp",
+  "name": "@actahq/mcp",
   "version": "0.1.0",
   "description": "Acta as an MCP server: mint agent passports and record scope-enforced, tamper-evident actions from any MCP host.",
   "type": "module",
@@ -8,7 +8,7 @@
   },
   "files": ["server.js"],
   "dependencies": {
-    "@acta/agent": "^0.1.0",
+    "@actahq/agent": "^0.1.0",
     "@modelcontextprotocol/sdk": "^1.10.0",
     "zod": "^3.23.8"
   },

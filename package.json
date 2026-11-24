@@ -1,5 +1,5 @@
 {
-  "name": "@acta/agent",
+  "name": "@actahq/agent",
   "version": "0.1.0",
   "description": "Give every AI agent a verifiable passport and a tamper-evident, public action log. The guardrail layer for autonomous agents.",
   "type": "module",
@@ -25,6 +25,17 @@
   ],
   "author": "Acta",
   "license": "MIT",
+  "homepage": "https://github.com/Actahq/acta#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Actahq/acta.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Actahq/acta/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=18"
   }

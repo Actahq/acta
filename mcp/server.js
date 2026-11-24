@@ -8,12 +8,12 @@
 // Config example (Claude Desktop / Cursor mcpServers):
 //   {
 //     "mcpServers": {
-//       "acta": { "command": "npx", "args": ["-y", "@acta/mcp"] }
+//       "acta": { "command": "npx", "args": ["-y", "@actahq/mcp"] }
 //     }
 //   }
 //
 // In the monorepo this imports the SDK by relative path; when published it
-// imports "@acta/agent".
+// imports "@actahq/agent".
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";

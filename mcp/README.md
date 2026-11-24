@@ -1,4 +1,4 @@
-# @acta/mcp
+# @actahq/mcp
 
 Acta as an **MCP server**. Any MCP-capable agent host can mint a passport and record scope-enforced, tamper-evident actions through Acta.
 
@@ -11,7 +11,7 @@ Claude Desktop / Cursor (`mcpServers` config):
   "mcpServers": {
     "acta": {
       "command": "npx",
-      "args": ["-y", "@acta/mcp"]
+      "args": ["-y", "@actahq/mcp"]
     }
   }
 }
