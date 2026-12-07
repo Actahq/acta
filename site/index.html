@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Acta is the public record for AI agents." />
+    <title>Acta — The public record for AI agents</title>
+    <link rel="icon" href="./assets/acta-logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root { --ink:#11110f; --paper:#f5f2e9; --muted:#a6a39a; --line:rgba(245,242,233,.16); --orange:#ff5a1f; --white:#f7f5ed; }
+      * { box-sizing:border-box; }
+      html { scroll-behavior:smooth; }
+      body { margin:0; color:var(--white); background:var(--ink); font-family:'DM Sans',sans-serif; }
+      a { color:inherit; text-decoration:none; }
+      button { font:inherit; }
+      .shell { width:min(1180px, calc(100% - 36px)); margin:0 auto; }
+      .topbar { height:78px; display:flex; align-items:center; justify-content:space-between; gap:24px; }
+      .brand { display:flex; align-items:center; gap:10px; font-family:'DM Mono',monospace; font-size:12px; font-weight:500; letter-spacing:-.04em; }
+      .brand img { width:25px; height:25px; object-fit:contain; filter:invert(1); }
+      .nav { display:flex; align-items:center; gap:32px; font-size:12px; color:#d5d2c8; }
+      .nav a { transition:color .2s ease; }
+      .nav a:hover { color:var(--orange); }
+      .actions { display:flex; align-items:center; gap:14px; }
+      .text-link { font-size:12px; color:#d5d2c8; }
+      .pill { border:0; cursor:pointer; border-radius:999px; padding:12px 18px; background:var(--orange); color:#1d100a; font-size:12px; font-weight:700; transition:transform .2s, background .2s; }
+      .pill:hover { transform:translateY(-2px); background:#ff7544; }
+      .menu { display:none; border:1px solid var(--line); background:transparent; color:var(--white); border-radius:999px; width:40px; height:40px; }
+      .hero { padding:88px 0 118px; min-height:650px; display:grid; grid-template-columns:1.05fr .95fr; gap:72px; align-items:center; }
+      .eyebrow { color:var(--orange); font-family:'DM Mono',monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
+      h1,h2,h3,p { margin:0; }
+      h1 { margin-top:24px; max-width:680px; color:var(--paper); font-family:'Space Grotesk',sans-serif; font-size:clamp(58px,8vw,112px); line-height:.89; font-weight:500; letter-spacing:-.085em; }
+      .hero-copy { max-width:510px; margin-top:34px; color:#c9c6bc; font-size:17px; line-height:1.6; }
+      .hero-actions { display:flex; align-items:center; gap:20px; margin-top:38px; }
+      .ghost { color:var(--paper); font-family:'DM Mono',monospace; font-size:11px; border-bottom:1px solid rgba(245,242,233,.4); padding-bottom:4px; }
+      .code-card { position:relative; border:1px solid rgba(245,242,233,.2); background:#171715; border-radius:18px; padding:26px; box-shadow:0 24px 80px rgba(0,0,0,.3); }
+      .code-card::before { content:'LIVE / AGENT RECORD'; display:block; color:var(--orange); font:11px 'DM Mono',monospace; letter-spacing:.08em; margin-bottom:34px; }
+      pre { margin:0; white-space:pre-wrap; color:#dedbd2; font:13px/1.8 'DM Mono',monospace; }
+      .accent { color:var(--orange); } .soft { color:#8b8a82; } .lime { color:#c9db9b; }
+      .record-chip { margin-top:32px; border-top:1px solid var(--line); padding-top:18px; display:flex; justify-content:space-between; gap:14px; color:#bbb8ad; font:11px 'DM Mono',monospace; }
+      .record-chip strong { color:var(--white); font-weight:500; }
+      .band { background:var(--paper); color:var(--ink); padding:120px 0; }
+      .band .eyebrow { color:#77736a; }
+      .intro-grid { display:grid; grid-template-columns:.75fr 1.25fr; gap:72px; }
+      h2 { margin-top:18px; font:500 clamp(42px,6vw,76px)/.95 'Space Grotesk',sans-serif; letter-spacing:-.075em; }
+      .intro { max-width:650px; color:#5f5b52; font-size:18px; line-height:1.6; }
+      .steps { margin-top:84px; display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid #c7c2b5; }
+      .step { padding:26px 32px 4px 0; border-right:1px solid #c7c2b5; margin-right:28px; }
+      .step:last-child { border-right:0; margin-right:0; }
+      .step-number { color:var(--orange); font:12px 'DM Mono',monospace; }
+      .step h3 { margin-top:40px; font:500 26px/1.05 'Space Grotesk',sans-serif; letter-spacing:-.04em; }
+      .step p { margin-top:18px; color:#68645a; font-size:15px; line-height:1.55; }
+      .ledger { padding:126px 0; }
+      .ledger-head { display:flex; justify-content:space-between; gap:40px; align-items:end; }
+      .ledger-head p { max-width:390px; color:#aaa79c; line-height:1.55; font-size:15px; }
+      .lookup { margin-top:52px; display:flex; gap:10px; max-width:640px; }
+      .lookup input { flex:1; min-width:0; border:1px solid var(--line); background:transparent; color:var(--paper); border-radius:999px; padding:16px 20px; font:13px 'DM Mono',monospace; outline:none; }
+      .lookup input:focus { border-color:var(--orange); }
+      .ledger-card { margin-top:24px; border:1px solid var(--line); border-radius:18px; overflow:hidden; }
+      .passport { padding:24px; display:flex; justify-content:space-between; gap:20px; background:#171715; }
+      .passport small { display:block; color:var(--orange); font:10px 'DM Mono',monospace; margin-bottom:8px; }
+      .passport h3 { font:500 22px 'Space Grotesk',sans-serif; }
+      .trust { text-align:right; color:#d5d1c5; font:12px 'DM Mono',monospace; }
+      .trust strong { display:block; color:var(--lime); font-size:22px; margin-bottom:6px; }
+      .events { padding:8px 24px; }
+      .event { display:grid; grid-template-columns:92px 1fr auto; gap:18px; align-items:center; padding:20px 0; border-bottom:1px solid var(--line); font-size:14px; }
+      .event:last-child { border-bottom:0; }
+      .event time,.hash { color:#77756d; font:11px 'DM Mono',monospace; }
+      .status { color:var(--lime); font:11px 'DM Mono',monospace; }
+      .pricing { background:#161614; padding:118px 0; }
+      .pricing-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:60px; }
+      .price-card { min-height:330px; display:flex; flex-direction:column; padding:26px; border:1px solid var(--line); border-radius:16px; }
+      .price-card.featured { border-color:var(--orange); background:#1d1b18; }
+      .price-card h3 { font:500 17px 'DM Mono',monospace; }
+      .price { margin-top:46px; font:500 52px 'Space Grotesk',sans-serif; letter-spacing:-.07em; }
+      .price span { color:#8b887e; font:12px 'DM Mono',monospace; letter-spacing:0; }
+      .features { margin-top:auto; padding-top:34px; color:#aaa79b; font-size:13px; line-height:2; }
+      .features div::before { content:'+'; color:var(--orange); margin-right:10px; font-family:'DM Mono',monospace; }
+      .closing { padding:150px 0 170px; text-align:center; background:var(--paper); color:var(--ink); }
+      .closing h2 { max-width:760px; margin:18px auto 0; }
+      .closing p { max-width:520px; margin:28px auto 34px; color:#68645a; line-height:1.6; }
+      .footer { padding:30px 0; display:flex; justify-content:space-between; color:#77746b; font:11px 'DM Mono',monospace; }
+      .footer a:hover { color:var(--orange); }
+      @media (max-width: 800px) { .nav,.actions .text-link { display:none; } .menu { display:block; } .topbar { height:70px; } .hero { grid-template-columns:1fr; gap:56px; padding:68px 0 92px; } .hero-copy { font-size:16px; } .intro-grid { grid-template-columns:1fr; gap:34px; } .steps,.pricing-grid { grid-template-columns:1fr; } .step { border-right:0; border-bottom:1px solid #c7c2b5; margin:0; padding:26px 0; } .step:last-child { border-bottom:0; } .ledger-head { display:block; } .ledger-head p { margin-top:28px; } .passport { display:block; } .trust { margin-top:22px; text-align:left; } .event { grid-template-columns:65px 1fr; gap:10px; } .event .status { grid-column:2; } .footer { display:block; line-height:2; } }
+      @media (max-width: 430px) { .shell { width:min(100% - 28px, 1180px); } h1 { font-size:58px; } .hero-actions { align-items:flex-start; flex-direction:column; } .lookup { display:block; } .lookup .pill { margin-top:10px; width:100%; } }
+    </style>
+  </head>
+  <body>
+    <header class="shell topbar">
+      <a class="brand" href="#top" aria-label="Acta home"><img src="./assets/acta-logo.png" alt="a." /><span>/ acta.dev</span></a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="#ledger">Ledger</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="https://github.com/Actahq/acta" target="_blank" rel="noreferrer">Developers</a>
+      </nav>
+      <div class="actions"><a class="pill" href="#deploy">Deploy now</a><button class="menu" aria-label="Open menu">☰</button></div>
+    </header>
+    <main id="top">
+      <section class="shell hero">
+        <div><div class="eyebrow">The public record for AI agents</div><h1>Every agent,<br /><em>on the record.</em></h1><p class="hero-copy">AI agents are already moving money, sending email, and shipping code on their own. Acta gives every agent a verifiable passport and writes every action it takes to a public ledger — so anyone can check what any agent actually did.</p><div class="hero-actions"><a class="pill" href="#deploy">Deploy now</a><a class="ghost" href="#ledger">Browse the live ledger ↗</a></div></div>
+        <div class="code-card"><pre><span class="soft">// wrap any agent — 4 lines, zero config</span>
+<span class="accent">import</span> { Acta } <span class="accent">from</span> <span class="lime">"@actahq/agent"</span>;
+
+<span class="accent">const</span> agent = Acta.register({
+  name: <span class="lime">"ShopPilot"</span>,
+  owner: <span class="lime">"Northwind Commerce"</span>,
+  scopes: [<span class="lime">"read:catalog"</span>, <span class="lime">"charge:payments"</span>]
+});
+
+<span class="accent">await</span> agent.act(<span class="lime">"charge:payments"</span>, { amount: <span class="accent">420</span> });</pre><div class="record-chip"><span>passport <strong>AC-7F3A9C</strong></span><span>receipt <strong>0xf0d9..e31</strong> · allowed</span></div></div>
+      </section>
+      <section class="band" id="how"><div class="shell"><div class="intro-grid"><div><div class="eyebrow">Three moving parts</div><h2>Install, stamp, and it’s on the record.</h2></div><p class="intro">The SDK is the dashcam. The passport is the driver’s license. The ledger is the public record anyone can audit.</p></div><div class="steps"><article class="step"><div class="step-number">01</div><h3>Drop in the SDK</h3><p>One install wraps your agent’s tool calls. Every action is captured and hashed the moment it happens.</p></article><article class="step"><div class="step-number">02</div><h3>Mint a passport</h3><p>Your agent gets a signed identity: who owns it and exactly what it’s allowed to do.</p></article><article class="step"><div class="step-number">03</div><h3>Everything’s public</h3><p>Each action writes a tamper-evident receipt to the open ledger anyone can verify.</p></article></div></div></section>
+      <section class="ledger" id="ledger"><div class="shell"><div class="eyebrow">Live · acta-ledger.onrender.com</div><div class="ledger-head"><h2>The open ledger.</h2><p>Real, signed records from the live ledger. Paste a passport ID to see one agent’s full history, or watch recent activity across all of them.</p></div><form class="lookup" id="lookup"><input id="passport" aria-label="Passport lookup" placeholder="Paste a passport ID (e.g. AC-7F3A9C)" /><button class="pill" type="submit">Look up</button></form><div class="ledger-card"><div class="passport"><div><small id="pp-label">RECENT ACTIVITY</small><h3 id="agent-name">Loading live data…</h3></div><div class="trust"><strong id="trust-num">—</strong><span id="trust-label">loading</span></div></div><div class="events" id="events"><div class="event"><span>Connecting to the live ledger… first load can take ~50s on free hosting.</span></div></div></div><div style="text-align:center;margin-top:36px"><a class="pill" href="./ledger.html">View full ledger →</a></div></div></section>
+      <section class="pricing" id="pricing"><div class="shell"><div class="eyebrow">Pricing</div><div class="ledger-head"><h2>The ledger is free.<br />Always.</h2><p>Public transparency is the marketing. You pay when you need it private, deep, or insured.</p></div><div class="pricing-grid"><article class="price-card"><h3>OPEN</h3><div class="price">$0</div><div class="features"><div>Unlimited public passports</div><div>Full public ledger + the seal</div><div>Hash-chained receipts</div></div></article><article class="price-card featured"><h3>PRO</h3><div class="price">$49 <span>/ mo</span></div><div class="features"><div>Private ledgers + scoped sharing</div><div>Real-time policy enforcement</div><div>Anomaly alerts + blocklist feed</div></div></article><article class="price-card"><h3>ENTERPRISE</h3><div class="price">Talk</div><div class="features"><div>Court-ready compliance exports</div><div>EU AI Act Article 12 mapping</div><div>Agent action insurance (beta)</div></div></article></div></div></section>
+      <section class="closing" id="deploy"><div class="shell"><div class="eyebrow">Deploy with proof</div><h2>Black-box AI is over.</h2><p>You wouldn’t let a stranger spend your money with no receipt and no name. Agents shouldn’t get to either. Put yours on the record.</p><a class="pill" href="https://github.com/Actahq/acta" target="_blank" rel="noreferrer">Deploy now</a></div></section>
+    </main>
+    <footer class="shell footer"><span>Acta · the public record for AI agents</span><span><a href="https://github.com/Actahq/acta" target="_blank" rel="noreferrer">GitHub</a> · <a href="#ledger">demo</a> · sample data</span></footer>
+    <script>
+      const API = 'https://acta-ledger.onrender.com';
+      const eventsEl = document.querySelector('#events');
+      const nameEl = document.querySelector('#agent-name');
+      const labelEl = document.querySelector('#pp-label');
+      const trustNum = document.querySelector('#trust-num');
+      const trustLabel = document.querySelector('#trust-label');
+      function ago(ts){ const s=Math.max(0,Math.floor((Date.now()-new Date(ts))/1000)); if(s<60)return s+'s ago'; const m=Math.floor(s/60); if(m<60)return m+'m ago'; const h=Math.floor(m/60); if(h<24)return h+'h ago'; return Math.floor(h/24)+'d ago'; }
+      function renderEvents(list){
+        if(!list.length){ eventsEl.innerHTML = '<div class="event"><span>No activity yet.</span></div>'; return; }
+        eventsEl.innerHTML = list.map(function(r){
+          var ok = r.result === 'allowed';
+          var who = r.agent || r.passportId;
+          var verb = ok ? '' : 'tried to ';
+          var color = ok ? '' : 'color:var(--orange)';
+          return '<div class="event"><time>'+ago(r.ts)+'</time><span><strong>'+who+'</strong> '+verb+r.action+'<br /><span class="hash">'+r.passportId+' · '+String(r.hash).slice(0,12)+'…</span></span><span class="status" style="'+color+'">'+r.result+'</span></div>';
+        }).join('');
+      }
+      async function loadRecent(){
+        try{
+          const res = await fetch(API+'/v1/recent?limit=8');
+          const data = await res.json();
+          labelEl.textContent='RECENT ACTIVITY'; nameEl.textContent='Across all agents';
+          trustNum.textContent=data.receipts.length; trustLabel.textContent='recent';
+          renderEvents(data.receipts);
+        }catch(e){ nameEl.textContent='Could not reach the ledger'; eventsEl.innerHTML='<div class="event"><span>It may be waking up — try again in a moment.</span></div>'; }
+      }
+      async function lookup(id){
+        nameEl.textContent='Loading…'; eventsEl.innerHTML='<div class="event"><span>Fetching…</span></div>';
+        try{
+          const res = await fetch(API+'/a/'+encodeURIComponent(id));
+          if(!res.ok){ labelEl.textContent='NOT FOUND'; nameEl.textContent=id; trustNum.textContent='0'; trustLabel.textContent='actions'; eventsEl.innerHTML='<div class="event"><span>No passport matches that ID.</span></div>'; return; }
+          const data = await res.json();
+          labelEl.textContent='VERIFIED PASSPORT'; nameEl.textContent=data.passport.id+' · '+data.passport.name;
+          trustNum.textContent=(data.usage&&data.usage.total)||data.receipts.length; trustLabel.textContent='actions';
+          renderEvents(data.receipts.slice().reverse());
+        }catch(e){ nameEl.textContent='Could not reach the ledger'; }
+      }
+      document.querySelector('#lookup').addEventListener('submit', function(e){ e.preventDefault(); var v=document.querySelector('#passport').value.trim(); if(v) lookup(v); else loadRecent(); });
+      var menu=document.querySelector('.menu'); if(menu){ menu.addEventListener('click', function(){ var nav=document.querySelector('.nav'); nav.style.display = nav.style.display==='flex' ? '' : 'flex'; }); }
+      loadRecent();
+    </script>
+  </body>
+</html>
