@@ -16,8 +16,10 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 import { createStore } from "./store/index.js";
-import { checkReceipt, verifyChain } from "./verify.js";
+import { checkReceipt, verifyChain, hashReceipt, GENESIS } from "./verify.js";
 import { seedStore } from "./seed-data.js";
+import { evaluate } from "./policy.js";
+import { signHashHex, SERVER_PUBLIC_KEY_PEM } from "./signer.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 4000;
@@ -29,6 +31,7 @@ const ADMIN_KEYS = new Set((process.env.API_KEYS || "devkey").split(",").map((s)
 const genId = (prefix) => prefix + "_" + randomBytes(9).toString("hex");
 const newApiKey = () => "acta_sk_" + randomBytes(24).toString("hex");
 const hashKey = (raw) => createHash("sha256").update(raw).digest("hex");
+const mintAgentId = () => "AC-" + randomBytes(3).toString("hex").toUpperCase();
 
 const store = createStore();
 await store.init();
@@ -132,6 +135,73 @@ app.post("/v1/receipts", requireKey, async (req, res) => {
   await store.appendReceipt(r);
   await store.bumpUsage(r.passportId, r.result);
   res.status(201).json({ ok: true, seq: r.seq, hash: r.hash });
+});
+
+// ---- Managed mode (no client keys) ----
+// Register an agent. The server will sign this agent's actions, so no keypair
+// is minted client-side; the agent's publicKey is the server's signing key.
+app.post("/v1/agents", requireKey, async (req, res) => {
+  const b = req.body || {};
+  if (!b.name || !Array.isArray(b.scopes)) {
+    return res.status(400).json({ error: "agent must include name and scopes[]" });
+  }
+  const id = mintAgentId();
+  await store.putPassport({
+    id,
+    name: String(b.name).slice(0, 120),
+    owner: b.owner ? String(b.owner).slice(0, 120) : (req.account.name || "unknown"),
+    scopes: b.scopes.map(String),
+    publicKey: SERVER_PUBLIC_KEY_PEM,
+    createdAt: new Date().toISOString(),
+  }, req.account.id);
+  res.status(201).json({ id, url: `/a/${id}`, scopes: b.scopes.map(String) });
+});
+
+// Log one action — the single integration point. The server scope-checks the
+// action, signs the receipt, and chains it. One HTTP call, no client crypto.
+const _idem = new Map(); // best-effort in-memory idempotency (Phase 2: durable)
+app.post("/v1/log", requireKey, async (req, res) => {
+  const b = req.body || {};
+  const agentId = b.agent_id || b.agentId;
+  if (!agentId || !b.action) {
+    return res.status(400).json({ error: "log must include agent_id and action" });
+  }
+  const passport = await store.getPassport(agentId);
+  if (!passport) {
+    return res.status(404).json({ error: `unknown agent ${agentId} — register it with POST /v1/agents` });
+  }
+  if (!req.account.admin && passport.account_id && passport.account_id !== req.account.id) {
+    return res.status(403).json({ error: "this agent belongs to another account" });
+  }
+
+  const idemKey = req.get("idempotency-key");
+  const ik = idemKey ? `${agentId}:${idemKey}` : null;
+  if (ik && _idem.has(ik)) return res.status(200).json(_idem.get(ik));
+
+  const params = b.params && typeof b.params === "object" ? b.params : {};
+  const decision = evaluate(passport.scopes, String(b.action), params);
+  const result = decision.allowed ? "allowed" : "blocked";
+
+  const last = await store.lastReceipt(agentId);
+  const core = {
+    seq: last ? last.seq + 1 : 0,
+    passportId: agentId,
+    action: String(b.action),
+    params: Object.keys(params).length ? params : null,
+    result,
+    reason: decision.reason,
+    prevHash: last ? last.hash : GENESIS,
+    ts: new Date().toISOString(),
+  };
+  const hash = hashReceipt(core);
+  const receipt = { ...core, hash, sig: signHashHex(hash) };
+
+  await store.appendReceipt(receipt);
+  await store.bumpUsage(agentId, result);
+
+  const out = { ok: true, seq: receipt.seq, hash: receipt.hash, result, reason: decision.reason };
+  if (ik) { _idem.set(ik, out); if (_idem.size > 5000) _idem.delete(_idem.keys().next().value); }
+  res.status(201).json(out);
 });
 
 // Public: an agent's passport + full log.

@@ -5,3 +5,7 @@ node_modules/
 ledger.jsonl
 dist/
 coverage/
+
+# server signing key (dev only — never commit)
+backend/.acta-signing-key.pem
+.acta-signing-key.pem
