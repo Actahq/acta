@@ -6,7 +6,8 @@ export function createMemoryStore() {
   const receipts = new Map();       // id -> receipt[]
   const usage = new Map();          // `${day}:${id}` -> {allowed, blocked}
   const accounts = new Map();       // id -> { id, name, createdAt }
-  const keyIndex = new Map();       // keyHash -> accountId
+  const keys = new Map();           // keyHash -> { id, account_id, name, prefix, key_hash, created_at, revoked_at }
+  const users = new Map();          // sub -> { id, email, account_id, created_at }
 
   return {
     kind: "memory",
@@ -16,12 +17,42 @@ export function createMemoryStore() {
       accounts.set(acct.id, acct);
       return acct;
     },
-    async addKey(accountId, keyHash) {
-      keyIndex.set(keyHash, accountId);
+    async getAccount(id) {
+      return accounts.get(id) || null;
+    },
+    async createUser(u) {
+      const rec = { id: u.id, email: u.email ?? null, account_id: u.accountId, created_at: new Date().toISOString() };
+      users.set(u.id, rec);
+      return rec;
+    },
+    async getUserBySub(sub) {
+      return users.get(sub) || null;
+    },
+    async addKey(accountId, keyHash, meta = {}) {
+      keys.set(keyHash, {
+        id: meta.id || keyHash.slice(0, 12), account_id: accountId,
+        name: meta.name || "default", prefix: meta.prefix || null,
+        key_hash: keyHash, created_at: new Date().toISOString(), revoked_at: null,
+      });
     },
     async getAccountByKeyHash(keyHash) {
-      const id = keyIndex.get(keyHash);
-      return id ? accounts.get(id) || null : null;
+      const k = keys.get(keyHash);
+      if (!k || k.revoked_at) return null;
+      return accounts.get(k.account_id) || null;
+    },
+    async listKeys(accountId) {
+      return [...keys.values()].filter((k) => k.account_id === accountId)
+        .map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, createdAt: k.created_at, revokedAt: k.revoked_at }));
+    },
+    async revokeKey(accountId, keyId) {
+      for (const k of keys.values()) {
+        if (k.account_id === accountId && k.id === keyId && !k.revoked_at) { k.revoked_at = new Date().toISOString(); return true; }
+      }
+      return false;
+    },
+    async listAgents(accountId) {
+      return [...passports.values()].filter((p) => p.account_id === accountId)
+        .map((p) => ({ id: p.id, name: p.name, owner: p.owner, scopes: p.scopes, createdAt: p.createdAt }));
     },
 
     async putPassport(p, accountId = null) {

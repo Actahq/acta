@@ -12,6 +12,21 @@ create table if not exists api_keys (
   created_at  timestamptz not null default now()
 );
 
+-- Phase 1: identifiable, nameable, revocable keys.
+alter table api_keys add column if not exists id text;
+alter table api_keys add column if not exists name text;
+alter table api_keys add column if not exists prefix text;       -- first chars, for display
+alter table api_keys add column if not exists revoked_at timestamptz;
+create index if not exists api_keys_by_account on api_keys (account_id);
+
+-- Phase 1: real users (Supabase Auth). One account = one org; users belong to it.
+create table if not exists users (
+  id          text primary key,          -- Supabase auth user id (JWT sub)
+  email       text,
+  account_id  text not null references accounts(id),
+  created_at  timestamptz not null default now()
+);
+
 create table if not exists passports (
   id          text primary key,
   name        text not null,

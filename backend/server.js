@@ -20,6 +20,7 @@ import { checkReceipt, verifyChain, hashReceipt, GENESIS } from "./verify.js";
 import { seedStore } from "./seed-data.js";
 import { evaluate } from "./policy.js";
 import { signHashHex, SERVER_PUBLIC_KEY_PEM } from "./signer.js";
+import { verifyJwt } from "./auth.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 4000;
@@ -74,7 +75,60 @@ async function requireKey(req, res, next) {
   next();
 }
 
+// Resolve the logged-in user from a Supabase Auth JWT (the dashboard credential,
+// distinct from machine API keys). First login auto-creates the user's org.
+async function requireUser(req, res, next) {
+  try {
+    const token = (req.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!token) return res.status(401).json({ error: "missing bearer token" });
+    const claims = await verifyJwt(token);
+    if (!claims.sub) return res.status(401).json({ error: "invalid token (no subject)" });
+    let user = await store.getUserBySub(claims.sub);
+    if (!user) {
+      const acct = { id: genId("org"), name: claims.email || "My org", createdAt: new Date().toISOString() };
+      await store.createAccount(acct);
+      await store.createUser({ id: claims.sub, email: claims.email, accountId: acct.id });
+      user = { id: claims.sub, email: claims.email, account_id: acct.id };
+    }
+    const account = await store.getAccount(user.account_id);
+    req.user = { sub: claims.sub, email: claims.email || user.email };
+    req.account = { id: account.id, name: account.name };
+    next();
+  } catch (e) {
+    return res.status(401).json({ error: "auth failed: " + e.message });
+  }
+}
+
 app.get("/healthz", (_req, res) => res.json({ ok: true, store: store.kind }));
+
+// --- Dashboard endpoints (logged-in user via Supabase JWT) ---
+app.get("/v1/me", requireUser, (req, res) => {
+  res.json({ user: { email: req.user.email }, org: { id: req.account.id, name: req.account.name, plan: "free" } });
+});
+
+// Mint a named API key for the user's org (the raw key is shown only once).
+app.post("/v1/keys", requireUser, async (req, res) => {
+  const name = (req.body && req.body.name ? String(req.body.name) : "").slice(0, 80) || "default";
+  const raw = newApiKey();
+  const id = genId("key");
+  await store.addKey(req.account.id, hashKey(raw), { id, name, prefix: raw.slice(0, 16) });
+  res.status(201).json({ id, name, prefix: raw.slice(0, 16), key: raw, note: "Save this key now — it is shown only once." });
+});
+
+app.get("/v1/keys", requireUser, async (req, res) => {
+  res.json({ keys: await store.listKeys(req.account.id) });
+});
+
+app.post("/v1/keys/:id/revoke", requireUser, async (req, res) => {
+  const ok = await store.revokeKey(req.account.id, req.params.id);
+  if (!ok) return res.status(404).json({ error: "key not found or already revoked" });
+  res.json({ ok: true });
+});
+
+// List the org's agents (for the dashboard). Creating agents stays on key auth below.
+app.get("/v1/agents", requireUser, async (req, res) => {
+  res.json({ agents: await store.listAgents(req.account.id) });
+});
 
 // Self-serve: create an account and get an API key (shown once). This is the
 // write credential an agent/developer uses to publish passports and receipts.
@@ -83,7 +137,7 @@ app.post("/v1/accounts", async (req, res) => {
   const account = { id: genId("acct"), name, createdAt: new Date().toISOString() };
   await store.createAccount(account);
   const apiKey = newApiKey();
-  await store.addKey(account.id, hashKey(apiKey));
+  await store.addKey(account.id, hashKey(apiKey), { id: genId("key"), name: "default", prefix: apiKey.slice(0, 16) });
   res.status(201).json({
     accountId: account.id,
     apiKey,

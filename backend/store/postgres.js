@@ -31,18 +31,56 @@ export function createPostgresStore(connectionString) {
       );
       return acct;
     },
-    async addKey(accountId, keyHash) {
+    async getAccount(id) {
+      const { rows } = await pool.query(`select id, name from accounts where id=$1`, [id]);
+      return rows[0] || null;
+    },
+    async createUser(u) {
       await pool.query(
-        `insert into api_keys (key_hash, account_id) values ($1,$2) on conflict (key_hash) do nothing`,
-        [keyHash, accountId]
+        `insert into users (id, email, account_id) values ($1,$2,$3) on conflict (id) do nothing`,
+        [u.id, u.email ?? null, u.accountId]
+      );
+      return { id: u.id, email: u.email ?? null, account_id: u.accountId };
+    },
+    async getUserBySub(sub) {
+      const { rows } = await pool.query(`select id, email, account_id from users where id=$1`, [sub]);
+      return rows[0] || null;
+    },
+    async addKey(accountId, keyHash, meta = {}) {
+      await pool.query(
+        `insert into api_keys (key_hash, account_id, id, name, prefix) values ($1,$2,$3,$4,$5)
+         on conflict (key_hash) do nothing`,
+        [keyHash, accountId, meta.id || keyHash.slice(0, 12), meta.name || "default", meta.prefix || null]
       );
     },
     async getAccountByKeyHash(keyHash) {
       const { rows } = await pool.query(
-        `select a.id, a.name from accounts a join api_keys k on k.account_id = a.id where k.key_hash = $1`,
+        `select a.id, a.name from accounts a join api_keys k on k.account_id = a.id
+         where k.key_hash = $1 and k.revoked_at is null`,
         [keyHash]
       );
       return rows[0] || null;
+    },
+    async listKeys(accountId) {
+      const { rows } = await pool.query(
+        `select id, name, prefix, created_at, revoked_at from api_keys where account_id=$1 order by created_at asc`,
+        [accountId]
+      );
+      return rows.map((r) => ({ id: r.id, name: r.name, prefix: r.prefix, createdAt: r.created_at, revokedAt: r.revoked_at }));
+    },
+    async revokeKey(accountId, keyId) {
+      const { rowCount } = await pool.query(
+        `update api_keys set revoked_at = now() where account_id=$1 and id=$2 and revoked_at is null`,
+        [accountId, keyId]
+      );
+      return rowCount > 0;
+    },
+    async listAgents(accountId) {
+      const { rows } = await pool.query(`select raw from passports where account_id=$1 order by published_at desc`, [accountId]);
+      return rows.map((row) => {
+        const p = JSON.parse(row.raw);
+        return { id: p.id, name: p.name, owner: p.owner, scopes: p.scopes, createdAt: p.createdAt };
+      });
     },
 
     async putPassport(p, accountId = null) {
