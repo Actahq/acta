@@ -85,15 +85,48 @@
       .footer a:hover { color:var(--orange); }
       @media (max-width: 800px) { .nav,.actions .text-link { display:none; } .menu { display:block; } .topbar { height:70px; } .hero { grid-template-columns:1fr; gap:56px; padding:68px 0 92px; } .hero-copy { font-size:16px; } .intro-grid { grid-template-columns:1fr; gap:34px; } .steps,.pricing-grid { grid-template-columns:1fr; } .step { border-right:0; border-bottom:1px solid #c7c2b5; margin:0; padding:26px 0; } .step:last-child { border-bottom:0; } .ledger-head { display:block; } .ledger-head p { margin-top:28px; } .passport { display:block; } .trust { margin-top:22px; text-align:left; } .event { grid-template-columns:65px 1fr; gap:10px; } .event .status { grid-column:2; } .footer { display:block; line-height:2; } }
       @media (max-width: 430px) { .shell { width:min(100% - 28px, 1180px); } h1 { font-size:58px; } .hero-actions { align-items:flex-start; flex-direction:column; } .lookup { display:block; } .lookup .pill { margin-top:10px; width:100%; } }
+      /* --- redesigned header: Menu | acta | Deploy Now --- */
+      .topbar { height:88px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:24px; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:50; background:rgba(17,17,15,.72); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+      .menu-wrap { justify-self:start; position:relative; }
+      .menu-wrap::before { content:''; position:absolute; top:100%; left:0; width:240px; height:18px; } /* hover bridge */
+      .menu-trigger { position:relative; background:transparent; border:0; color:#e9e6dc; font:15px 'DM Sans',sans-serif; cursor:pointer; padding:6px 0; }
+      .menu-trigger::after { content:''; position:absolute; left:0; bottom:-1px; width:0; height:1px; background:var(--orange); transition:width .25s ease; }
+      .menu-wrap:hover .menu-trigger::after, .menu-trigger:focus-visible::after { width:100%; }
+      .wordmark { justify-self:center; font:500 27px 'Space Grotesk',sans-serif; letter-spacing:-.02em; color:var(--paper); }
+      .deploy { justify-self:end; font:15px 'DM Sans',sans-serif; color:#e9e6dc; transition:color .2s; }
+      .deploy:hover { color:var(--orange); }
+      .menu-pop { position:absolute; top:calc(100% + 16px); left:0; min-width:224px; background:#161614; border:1px solid var(--line); border-radius:14px; padding:8px; display:flex; flex-direction:column; opacity:0; visibility:hidden; transform:translateY(-8px); transition:opacity .22s ease, transform .22s ease, visibility .22s; box-shadow:0 26px 70px rgba(0,0,0,.5); z-index:60; }
+      .menu-wrap:hover .menu-pop, .menu-wrap:focus-within .menu-pop, .menu-pop.open { opacity:1; visibility:visible; transform:translateY(0); }
+      .menu-pop a { padding:12px 14px; border-radius:9px; font-size:15px; color:#d5d2c8; transition:background .18s, color .18s; }
+      .menu-pop a:hover { background:rgba(255,90,31,.12); color:var(--paper); }
+      /* --- Christmas snow --- */
+      #snow { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:40; }
+      /* --- custom cursor (desktop/fine pointers only) --- */
+      @media (pointer:fine) {
+        * { cursor:none !important; }
+        .cursor-dot, .cursor-ring { position:fixed; top:0; left:0; pointer-events:none; z-index:9999; border-radius:50%; transform:translate(-50%,-50%); mix-blend-mode:difference; }
+        .cursor-dot { width:7px; height:7px; background:#fff; }
+        .cursor-ring { width:34px; height:34px; border:1.5px solid var(--orange); mix-blend-mode:normal; transition:width .2s ease, height .2s ease, background .2s ease; }
+        .cursor-ring.hot { width:56px; height:56px; background:rgba(255,90,31,.14); }
+      }
+      @media (pointer:coarse) { .cursor-dot, .cursor-ring { display:none; } }
     </style>
   </head>
   <body>
+    <canvas id="snow" aria-hidden="true"></canvas>
+    <div class="cursor-ring" aria-hidden="true"></div><div class="cursor-dot" aria-hidden="true"></div>
     <header class="shell topbar">
-      <a class="brand" href="#top" aria-label="Acta home"><img src="./assets/acta-logo.png" alt="a." /><span>/ acta.dev</span></a>
-      <nav class="nav" aria-label="Primary navigation">
-        <a href="#ledger">Ledger</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="https://github.com/Actahq/acta" target="_blank" rel="noreferrer">Developers</a>
-      </nav>
-      <div class="actions"><a class="pill" href="#deploy">Deploy now</a><button class="menu" aria-label="Open menu">☰</button></div>
+      <div class="menu-wrap">
+        <button class="menu-trigger" aria-haspopup="true" aria-expanded="false">Menu</button>
+        <div class="menu-pop" role="menu" aria-label="Menu">
+          <a href="#how" role="menuitem">How it works</a>
+          <a href="#pricing" role="menuitem">Pricing</a>
+          <a href="https://github.com/Actahq/acta" target="_blank" rel="noreferrer" role="menuitem">Developers</a>
+          <a href="./explorer" role="menuitem">View full ledger</a>
+        </div>
+      </div>
+      <a class="wordmark" href="#top" aria-label="Acta home">acta</a>
+      <a class="deploy" href="#deploy">Deploy Now</a>
     </header>
     <main id="top">
       <section class="shell hero">
@@ -156,6 +189,37 @@
       document.querySelector('#lookup').addEventListener('submit', function(e){ e.preventDefault(); var v=document.querySelector('#passport').value.trim(); if(v) lookup(v); else loadRecent(); });
       var menu=document.querySelector('.menu'); if(menu){ menu.addEventListener('click', function(){ var nav=document.querySelector('.nav'); nav.style.display = nav.style.display==='flex' ? '' : 'flex'; }); }
       loadRecent();
+    </script>
+    <script>
+      /* Christmas snowfall */
+      (function(){
+        const c=document.getElementById('snow'); if(!c) return; const x=c.getContext('2d');
+        let w,h,flakes;
+        function size(){ w=c.width=innerWidth; h=c.height=innerHeight; }
+        function make(){ const n=Math.min(110, Math.floor(w/14)); flakes=Array.from({length:n},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*2.4+0.6,s:Math.random()*0.7+0.25,d:Math.random()*Math.PI*2})); }
+        size(); make(); addEventListener('resize',()=>{size();make();});
+        (function loop(){ x.clearRect(0,0,w,h); x.fillStyle='#f5f2e9';
+          for(const f of flakes){ f.y+=f.s; f.d+=0.01; f.x+=Math.sin(f.d)*0.4; if(f.y>h+5){f.y=-5; f.x=Math.random()*w;}
+            x.globalAlpha=Math.min(0.85, f.r/2.6); x.beginPath(); x.arc(f.x,f.y,f.r,0,6.3); x.fill(); }
+          x.globalAlpha=1; requestAnimationFrame(loop);
+        })();
+      })();
+      /* Custom cursor (fine pointers only) */
+      if(matchMedia('(pointer:fine)').matches){
+        const dot=document.querySelector('.cursor-dot'), ring=document.querySelector('.cursor-ring');
+        let mx=innerWidth/2, my=innerHeight/2, rx=mx, ry=my;
+        addEventListener('mousemove',e=>{ mx=e.clientX; my=e.clientY; dot.style.left=mx+'px'; dot.style.top=my+'px'; });
+        (function r(){ rx+=(mx-rx)*0.2; ry+=(my-ry)*0.2; ring.style.left=rx+'px'; ring.style.top=ry+'px'; requestAnimationFrame(r); })();
+        const hot='a,button,input,.pill,.menu-trigger,.deploy,.wordmark';
+        document.addEventListener('mouseover',e=>{ if(e.target.closest&&e.target.closest(hot)) ring.classList.add('hot'); });
+        document.addEventListener('mouseout',e=>{ if(e.target.closest&&e.target.closest(hot)) ring.classList.remove('hot'); });
+        addEventListener('mousedown',()=>ring.classList.add('hot')); addEventListener('mouseup',()=>ring.classList.remove('hot'));
+      }
+      /* Menu popup — click toggle for touch, hover handled by CSS */
+      (function(){ const wrap=document.querySelector('.menu-wrap'), t=document.querySelector('.menu-trigger'), p=document.querySelector('.menu-pop'); if(!t) return;
+        t.addEventListener('click',e=>{ e.preventDefault(); const open=p.classList.toggle('open'); t.setAttribute('aria-expanded', open); });
+        document.addEventListener('click',e=>{ if(!wrap.contains(e.target)){ p.classList.remove('open'); t.setAttribute('aria-expanded','false'); } });
+      })();
     </script>
   </body>
 </html>
