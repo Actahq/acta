@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Acta Ledger Explorer — every record on the public ledger, in full." />
+    <meta name="description" content="Acta Ledger Explorer — every record on the public ledger, in full, like a block explorer." />
     <title>Acta — Ledger Explorer</title>
     <link rel="icon" href="./assets/acta-logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style>
-      :root { --ink:#11110f; --paper:#f5f2e9; --muted:#a6a39a; --line:rgba(245,242,233,.16); --orange:#ff5a1f; --white:#f7f5ed; --lime:#c9db9b; --panel:#171715; }
+      :root { --ink:#11110f; --paper:#f5f2e9; --muted:#a6a39a; --line:rgba(245,242,233,.16); --orange:#ff5a1f; --white:#f7f5ed; --lime:#c9db9b; --panel:#171715; --panel2:#0d0d0c; }
       * { box-sizing:border-box; }
       body { margin:0; color:var(--white); background:var(--ink); font-family:'DM Sans',sans-serif; }
       a { color:inherit; text-decoration:none; }
@@ -26,7 +26,7 @@
       .pill.ghost { background:transparent; color:var(--paper); border:1px solid var(--line); }
       .eyebrow { color:var(--orange); font-family:'DM Mono',monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
       h1 { margin:16px 0 0; color:var(--paper); font-family:'Space Grotesk',sans-serif; font-size:clamp(38px,5vw,64px); line-height:.95; font-weight:500; letter-spacing:-.06em; }
-      .lede { max-width:620px; margin-top:18px; color:#c9c6bc; font-size:15px; line-height:1.6; }
+      .lede { max-width:640px; margin-top:18px; color:#c9c6bc; font-size:15px; line-height:1.6; }
       .head { padding:48px 0 8px; }
       .stats { display:flex; gap:38px; margin-top:34px; flex-wrap:wrap; }
       .stat strong { display:block; font-family:'Space Grotesk',sans-serif; font-size:34px; font-weight:500; letter-spacing:-.04em; }
@@ -40,7 +40,7 @@
       .seg button.on { background:var(--orange); color:#1d100a; font-weight:700; }
       .layout { display:grid; grid-template-columns:270px 1fr; gap:24px; margin-top:28px; align-items:start; }
       .panel { border:1px solid var(--line); border-radius:16px; overflow:hidden; }
-      .panel h2 { margin:0; padding:15px 18px; font:12px 'DM Mono',monospace; color:var(--muted); letter-spacing:.06em; text-transform:uppercase; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+      .panel h2 { margin:0; padding:15px 18px; font:12px 'DM Mono',monospace; color:var(--muted); letter-spacing:.06em; text-transform:uppercase; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:8px; }
       .live { color:var(--lime); display:flex; align-items:center; gap:7px; }
       .live i { width:7px;height:7px;border-radius:50%;background:var(--lime);display:inline-block; animation:pulse 2s infinite; }
       @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
@@ -51,25 +51,56 @@
       .agent-item .nm { font-weight:600; font-size:14px; }
       .agent-item .id { color:#77756d; font:10px 'DM Mono',monospace; display:block; margin-top:2px; }
       .agent-item .cnt { font:11px 'DM Mono',monospace; color:var(--muted); white-space:nowrap; }
-      .event { display:grid; grid-template-columns:96px 1fr auto; gap:16px; align-items:center; padding:15px 18px; border-bottom:1px solid var(--line); font-size:14px; cursor:pointer; }
-      .event:last-child { border-bottom:0; }
-      .event:hover { background:rgba(245,242,233,.03); }
-      .event time { color:#77756d; font:11px 'DM Mono',monospace; }
-      .event .who { font-weight:600; }
-      .event .act { color:#cbc8be; font:12px 'DM Mono',monospace; margin-top:3px; display:block; }
-      .event .hash { color:#5f5d56; font:10px 'DM Mono',monospace; }
-      .status { font:11px 'DM Mono',monospace; font-weight:500; text-align:right; }
-      .status.allowed { color:var(--lime); }
-      .status.blocked { color:var(--orange); }
-      .rec { background:#0d0d0c; border-top:1px dashed var(--line); padding:16px 18px; font:11px 'DM Mono',monospace; color:#cbc8be; white-space:pre-wrap; word-break:break-all; display:none; }
-      .rec.show { display:block; }
-      .rec b { color:var(--orange); font-weight:500; }
-      .empty { padding:46px 18px; color:var(--muted); text-align:center; font-size:14px; }
-      .verify { font:11px 'DM Mono',monospace; padding:5px 10px; border-radius:7px; border:1px solid var(--line); }
+
+      /* block rows */
+      .block { border-bottom:1px solid var(--line); }
+      .block:last-child { border-bottom:0; }
+      .blockrow { display:grid; grid-template-columns:70px 1fr auto; gap:16px; align-items:center; padding:14px 18px; cursor:pointer; }
+      .blockrow:hover { background:rgba(245,242,233,.03); }
+      .height { display:flex; flex-direction:column; align-items:center; justify-content:center; width:52px; height:52px; border-radius:11px; border:1px solid var(--line); background:var(--panel2); }
+      .height b { font:500 18px 'Space Grotesk',sans-serif; color:var(--paper); line-height:1; }
+      .height span { font:9px 'DM Mono',monospace; color:#77756d; margin-top:3px; letter-spacing:.06em; }
+      .height.allowed { border-color:rgba(201,219,155,.45); }
+      .height.blocked { border-color:rgba(255,90,31,.5); }
+      .bmid .who { font-weight:600; font-size:14px; }
+      .bmid .who .pid { color:#77756d; font:10px 'DM Mono',monospace; font-weight:400; margin-left:7px; }
+      .bmid .act { color:#d7d4ca; font:12px 'DM Mono',monospace; margin-top:4px; display:block; }
+      .bmid .act .p { color:#8a887f; }
+      .bmid .hashline { color:#5f5d56; font:10px 'DM Mono',monospace; margin-top:5px; }
+      .bright { text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+      .status { font:11px 'DM Mono',monospace; font-weight:500; padding:3px 9px; border-radius:6px; border:1px solid var(--line); }
+      .status.allowed { color:var(--lime); border-color:rgba(201,219,155,.4); }
+      .status.blocked { color:var(--orange); border-color:rgba(255,90,31,.5); }
+      .bright time { color:#77756d; font:10px 'DM Mono',monospace; }
+
+      /* expanded receipt (block detail) */
+      .detail { display:none; background:var(--panel2); border-top:1px dashed var(--line); padding:20px 18px 22px; }
+      .detail.show { display:block; }
+      .detail h3 { margin:0 0 4px; font:500 15px 'Space Grotesk',sans-serif; letter-spacing:-.02em; color:var(--paper); }
+      .detail .sub { color:var(--muted); font:11px 'DM Mono',monospace; margin-bottom:16px; }
+      .kv { display:grid; grid-template-columns:150px 1fr; gap:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+      .kv .k { padding:11px 14px; font:10px 'DM Mono',monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); background:rgba(245,242,233,.03); border-bottom:1px solid var(--line); display:flex; align-items:center; }
+      .kv .v { padding:11px 14px; font:12px 'DM Mono',monospace; color:#e7e4da; border-bottom:1px solid var(--line); word-break:break-all; display:flex; align-items:center; gap:10px; }
+      .kv .k:last-of-type, .kv .v:last-child { border-bottom:0; }
+      .kv .v pre { margin:0; white-space:pre-wrap; word-break:break-word; color:#d7d4ca; font:12px 'DM Mono',monospace; }
+      .copy { cursor:pointer; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:2px 7px; font:10px 'DM Mono',monospace; flex:none; }
+      .copy:hover { color:var(--orange); border-color:var(--orange); }
+      .hlink { color:var(--orange); cursor:pointer; }
+      .hlink:hover { text-decoration:underline; }
+      .tag { font:10px 'DM Mono',monospace; padding:2px 8px; border-radius:6px; }
+      .tag.allowed { color:var(--lime); border:1px solid rgba(201,219,155,.4); }
+      .tag.blocked { color:var(--orange); border:1px solid rgba(255,90,31,.5); }
+      .tag.genesis { color:#8a887f; border:1px solid var(--line); }
+      .chainmini { display:flex; align-items:center; gap:7px; margin-top:14px; flex-wrap:wrap; font:10px 'DM Mono',monospace; color:#77756d; }
+      .chainmini b { color:#cbc8be; font-weight:500; }
+      .verify { font:11px 'DM Mono',monospace; padding:4px 9px; border-radius:7px; border:1px solid var(--line); }
       .verify.ok { color:var(--lime); border-color:rgba(201,219,155,.4); }
       .verify.bad { color:var(--orange); border-color:rgba(255,90,31,.5); }
+      .empty { padding:46px 18px; color:var(--muted); text-align:center; font-size:14px; }
       .footer { padding:40px 0; margin-top:50px; border-top:1px solid var(--line); display:flex; justify-content:space-between; color:#77746b; font:11px 'DM Mono',monospace; flex-wrap:wrap; gap:12px; }
-      @media (max-width:900px){ .nav{display:none;} .layout{grid-template-columns:1fr;} }
+      .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--orange); color:#1d100a; font:12px 'DM Mono',monospace; font-weight:700; padding:10px 18px; border-radius:999px; opacity:0; transition:opacity .2s; pointer-events:none; }
+      .toast.show { opacity:1; }
+      @media (max-width:900px){ .nav{display:none;} .layout{grid-template-columns:1fr;} .kv{grid-template-columns:1fr;} .kv .k{border-bottom:0;} }
     </style>
   </head>
   <body>
@@ -85,15 +116,15 @@
       <section class="shell head">
         <div class="eyebrow">Live · acta-ledger.onrender.com · full access</div>
         <h1>Ledger Explorer.</h1>
-        <p class="lede">Every record on the public ledger, in full — each signed, hash-chained receipt with its action, result, reason, and signature. Filter the feed, drill into any agent's chain, and verify its integrity. Click any row to see the raw signed receipt.</p>
+        <p class="lede">Every record on the public ledger, like a block explorer. Each one is a signed, hash-chained receipt — its own hash, the hash of the record before it, the signature, the sequence height, the agent that acted, and exactly what it tried. Click any record to open it in full.</p>
         <div class="stats">
-          <div class="stat"><strong id="s-total">—</strong><span>Receipts</span></div>
+          <div class="stat"><strong id="s-total">—</strong><span>Records</span></div>
           <div class="stat"><strong id="s-allowed">—</strong><span>Allowed</span></div>
           <div class="stat"><strong id="s-blocked">—</strong><span>Blocked</span></div>
           <div class="stat"><strong id="s-agents">—</strong><span>Agents</span></div>
         </div>
         <div class="controls">
-          <input id="q" placeholder="filter: agent, action, passport, reason…" />
+          <input id="q" placeholder="filter: agent, action, passport, hash, reason…" />
           <div class="seg" id="seg">
             <button data-f="all" class="on">All</button>
             <button data-f="allowed">Allowed</button>
@@ -126,36 +157,40 @@
       <span>Acta · the public record for AI agents</span>
       <span><a href="./ledger.html">Ledger</a> · <a href="https://github.com/Actahq/acta" target="_blank" rel="noreferrer">GitHub</a> · full live data</span>
     </footer>
+    <div class="toast" id="toast">copied</div>
 
     <script>
       const API = 'https://acta-ledger.onrender.com';
+      const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
       const $ = (s) => document.querySelector(s);
-      let ALL = [];            // all receipts (flat feed)
-      let filter = 'all';      // all | allowed | blocked
-      let agentFilter = null;  // passportId or null
+      let ALL = [];            // all receipts (flat feed, newest first)
+      let BYHASH = {};         // hash -> receipt
+      let filter = 'all';
+      let agentFilter = null;
       let q = '';
+      let openHash = null;     // which record is expanded
 
       function ago(ts){ const s=Math.max(0,Math.floor((Date.now()-new Date(ts))/1000)); if(s<60)return s+'s ago'; const m=Math.floor(s/60); if(m<60)return m+'m ago'; const h=Math.floor(m/60); if(h<24)return h+'h ago'; return Math.floor(h/24)+'d ago'; }
-      function esc(x){ return String(x==null?'':x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
-      function paramStr(p){ if(!p||!Object.keys(p).length) return ''; return Object.entries(p).map(([k,v])=>k+'='+JSON.stringify(v)).join(' '); }
+      function esc(x){ return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+      function shortHash(h){ if(!h) return '—'; if(h===GENESIS) return 'genesis'; return h.slice(0,10)+'…'+h.slice(-6); }
+      function paramStr(p){ if(!p||!Object.keys(p).length) return ''; return Object.entries(p).map(([k,v])=>k+'='+(typeof v==='object'?JSON.stringify(v):v)).join('  '); }
+      function toast(){ const t=$('#toast'); t.classList.add('show'); clearTimeout(window._tt); window._tt=setTimeout(()=>t.classList.remove('show'),1100); }
+      window.copyVal = (b)=>{ try{ navigator.clipboard.writeText(b.getAttribute('data-c')); toast(); }catch(e){} };
 
       function applyFilters(){
         return ALL.filter(r=>{
           if(filter!=='all' && r.result!==filter) return false;
           if(agentFilter && r.passportId!==agentFilter) return false;
-          if(q){ const hay=(r.agent+' '+r.passportId+' '+r.action+' '+(r.reason||'')+' '+paramStr(r.params)).toLowerCase(); if(!hay.includes(q)) return false; }
+          if(q){ const hay=((r.agent||'')+' '+r.passportId+' '+r.action+' '+(r.reason||'')+' '+(r.hash||'')+' '+paramStr(r.params)).toLowerCase(); if(!hay.includes(q)) return false; }
           return true;
         });
       }
-
       function renderStats(){
         $('#s-total').textContent = ALL.length;
         $('#s-allowed').textContent = ALL.filter(r=>r.result==='allowed').length;
         $('#s-blocked').textContent = ALL.filter(r=>r.result==='blocked').length;
-        const agents = new Set(ALL.map(r=>r.passportId));
-        $('#s-agents').textContent = agents.size;
+        $('#s-agents').textContent = new Set(ALL.map(r=>r.passportId)).size;
       }
-
       function renderAgents(){
         const map = new Map();
         ALL.forEach(r=>{ const k=r.passportId; if(!map.has(k)) map.set(k,{id:k,name:r.agent||k,n:0,blocked:0}); const m=map.get(k); m.n++; if(r.result==='blocked') m.blocked++; });
@@ -165,56 +200,88 @@
         $('#agents').innerHTML = all + (list.length? list.map(a=>
           '<div class="agent-item '+(agentFilter===a.id?'on':'')+'" data-id="'+esc(a.id)+'"><span><span class="nm">'+esc(a.name)+'</span><span class="id">'+esc(a.id)+'</span></span><span class="cnt">'+a.n+(a.blocked?' · '+a.blocked+' blk':'')+'</span></div>'
         ).join('') : '<div class="empty">No agents yet.</div>');
-        document.querySelectorAll('.agent-item').forEach(el=>el.onclick=()=>{ agentFilter = el.dataset.id || null; renderAll(); if(agentFilter) loadAgentVerify(agentFilter); });
+        document.querySelectorAll('.agent-item').forEach(el=>el.onclick=()=>{ agentFilter = el.dataset.id || null; openHash=null; renderAll(); if(agentFilter) loadVerify(agentFilter); });
+      }
+      async function loadVerify(id){
+        const el=$('#vf'); if(el) el.textContent='verifying…';
+        try{ const v=await (await fetch(API+'/v1/passports/'+id+'/verify')).json();
+          const e=$('#vf'); if(e){ e.textContent = v.ok?'chain intact ✓':('chain broken at #'+v.brokenAt+' ✗'); e.className='verify '+(v.ok?'ok':'bad'); }
+        }catch(e){ const el2=$('#vf'); if(el2) el2.textContent='verify unavailable'; }
       }
 
-      async function loadAgentVerify(id){
-        $('#feedtitle').innerHTML = esc(id)+' <span class="verify" id="vf">verifying…</span>';
-        try{ const v=await (await fetch(API+'/v1/passports/'+id+'/verify')).json();
-          const el=$('#vf'); if(el){ el.textContent = v.ok?'chain intact ✓':'chain broken ✗'; el.className='verify '+(v.ok?'ok':'bad'); }
-        }catch(e){ const el=$('#vf'); if(el){ el.textContent='verify unavailable'; } }
+      function detailHTML(r){
+        const ok = r.result==='allowed';
+        const prevKnown = r.prevHash && r.prevHash!==GENESIS && BYHASH[r.prevHash];
+        const prevCell = r.prevHash===GENESIS
+          ? '<span class="tag genesis">genesis — first record for this agent</span>'
+          : (prevKnown
+              ? '<span class="hlink" onclick="openByHash(\''+esc(r.prevHash)+'\')">'+esc(shortHash(r.prevHash))+'</span> <button class="copy" data-c="'+esc(r.prevHash)+'" onclick="copyVal(this)">copy</button>'
+              : esc(r.prevHash)+' <button class="copy" data-c="'+esc(r.prevHash)+'" onclick="copyVal(this)">copy</button>');
+        const params = (r.params && Object.keys(r.params).length) ? JSON.stringify(r.params, null, 2) : '—';
+        return ''
+        + '<h3>Signed record · height '+r.seq+'</h3>'
+        + '<div class="sub">'+esc(r.hash||'')+'</div>'
+        + '<div class="kv">'
+          + '<div class="k">Status</div><div class="v"><span class="tag '+(ok?'allowed':'blocked')+'">'+(ok?'ALLOWED':'BLOCKED')+'</span> '+esc(r.reason||'')+'</div>'
+          + '<div class="k">Sequence</div><div class="v">#'+r.seq+' in this agent\'s chain</div>'
+          + '<div class="k">Agent</div><div class="v"><b>'+esc(r.agent||r.passportId)+'</b> &nbsp; <span class="hlink" onclick="filterAgent(\''+esc(r.passportId)+'\')">'+esc(r.passportId)+'</span> <button class="copy" data-c="'+esc(r.passportId)+'" onclick="copyVal(this)">copy</button></div>'
+          + '<div class="k">Action</div><div class="v">'+esc(r.action)+'</div>'
+          + '<div class="k">Params</div><div class="v"><pre>'+esc(params)+'</pre></div>'
+          + '<div class="k">Timestamp</div><div class="v">'+esc(r.ts)+' &nbsp; <span style="color:#77756d">('+ago(r.ts)+')</span></div>'
+          + '<div class="k">Record hash</div><div class="v">'+esc(r.hash||'')+' <button class="copy" data-c="'+esc(r.hash||'')+'" onclick="copyVal(this)">copy</button></div>'
+          + '<div class="k">Previous hash</div><div class="v">'+prevCell+'</div>'
+          + '<div class="k">Signature</div><div class="v">'+esc(r.sig||'')+' <button class="copy" data-c="'+esc(r.sig||'')+'" onclick="copyVal(this)">copy</button></div>'
+          + '<div class="k">Signed by</div><div class="v">Acta server key · ed25519 (sig over sha-256 of the canonical record)</div>'
+        + '</div>'
+        + '<div class="chainmini">chain: '+(r.prevHash===GENESIS?'<b>genesis</b>':esc(shortHash(r.prevHash)))+' &nbsp;→&nbsp; <b>'+esc(shortHash(r.hash))+'</b> &nbsp;·&nbsp; height #'+r.seq+'</div>';
       }
 
       function renderEvents(){
         const list = applyFilters();
         if(!agentFilter) $('#feedtitle').textContent = 'All records';
         if(!list.length){ $('#events').innerHTML='<div class="empty">No matching records.</div>'; return; }
-        $('#events').innerHTML = list.map((r,i)=>{
+        $('#events').innerHTML = list.map(r=>{
           const ok=r.result==='allowed'; const who=r.agent||r.passportId; const ps=paramStr(r.params);
-          const rec = 'seq '+r.seq+'  ·  passport '+esc(r.passportId)+'\n'+
-            '<b>action</b>  '+esc(r.action)+(ps?'   '+esc(ps):'')+'\n'+
-            '<b>result</b>  '+esc(r.result)+'   —   '+esc(r.reason||'')+'\n'+
-            '<b>ts</b>      '+esc(r.ts)+'\n'+
-            '<b>hash</b>    '+esc(r.hash)+'\n'+
-            '<b>prev</b>    '+esc(r.prevHash)+'\n'+
-            '<b>sig</b>     '+esc(r.sig);
-          return '<div class="event" data-i="'+i+'">'+
-              '<time>'+ago(r.ts)+'</time>'+
-              '<div><span class="who">'+esc(who)+'</span> '+(ok?'':'tried ')+'<span class="act">'+esc(r.action)+(ps?'  ·  '+esc(ps):'')+'</span><span class="hash">'+esc((r.hash||'').slice(0,24))+'…</span></div>'+
-              '<span class="status '+(ok?'allowed':'blocked')+'">'+(ok?'allowed':'BLOCKED')+'</span>'+
-            '</div><div class="rec" data-rec="'+i+'">'+rec+'</div>';
+          const isOpen = openHash===r.hash;
+          return '<div class="block">'
+            + '<div class="blockrow" data-h="'+esc(r.hash)+'">'
+              + '<div class="height '+(ok?'allowed':'blocked')+'"><b>'+r.seq+'</b><span>HEIGHT</span></div>'
+              + '<div class="bmid"><span class="who">'+esc(who)+'<span class="pid">'+esc(r.passportId)+'</span></span>'
+                + '<span class="act">'+(ok?'':'tried ')+esc(r.action)+(ps?'  <span class="p">'+esc(ps)+'</span>':'')+'</span>'
+                + '<span class="hashline">'+esc(shortHash(r.hash))+'  ←  '+esc(shortHash(r.prevHash))+'</span></div>'
+              + '<div class="bright"><span class="status '+(ok?'allowed':'blocked')+'">'+(ok?'allowed':'BLOCKED')+'</span><time>'+ago(r.ts)+'</time></div>'
+            + '</div>'
+            + '<div class="detail'+(isOpen?' show':'')+'" data-d="'+esc(r.hash)+'">'+(isOpen?detailHTML(r):'')+'</div>'
+          + '</div>';
         }).join('');
-        document.querySelectorAll('.event').forEach(el=>el.onclick=()=>{ const r=document.querySelector('.rec[data-rec="'+el.dataset.i+'"]'); if(r) r.classList.toggle('show'); });
+        document.querySelectorAll('.blockrow').forEach(el=>el.onclick=()=>{
+          const h=el.dataset.h; openHash = (openHash===h)? null : h; renderEvents();
+          if(openHash){ const d=document.querySelector('.detail[data-d="'+CSS.escape(openHash)+'"]'); if(d) d.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+        });
       }
+      window.openByHash = (h)=>{ openHash=h; const r=BYHASH[h]; if(r){ agentFilter=null; filter='all'; q=''; $('#q').value=''; } renderAll(); };
+      window.filterAgent = (id)=>{ agentFilter=id; openHash=null; renderAll(); loadVerify(id); };
 
-      function renderAll(){ renderStats(); renderAgents(); renderEvents(); }
-
+      function renderAll(){
+        renderStats(); renderAgents();
+        if(agentFilter){ const nm=(ALL.find(r=>r.passportId===agentFilter)||{}).agent||agentFilter;
+          $('#feedtitle').innerHTML = esc(nm)+' · '+esc(agentFilter)+' <span class="verify" id="vf">verifying…</span>'; }
+        renderEvents();
+      }
       async function load(){
-        const limit = $('#limit').value;
         try{
-          const data = await (await fetch(API+'/v1/recent?limit='+limit)).json();
+          const data = await (await fetch(API+'/v1/recent?limit='+$('#limit').value)).json();
           ALL = data.receipts || [];
+          BYHASH = {}; ALL.forEach(r=>{ BYHASH[r.hash]=r; });
           renderAll();
         }catch(e){ $('#events').innerHTML='<div class="empty">Could not reach the ledger. The free backend may be waking up (~50s) — try Refresh.</div>'; }
       }
-
       $('#q').oninput = (e)=>{ q=e.target.value.trim().toLowerCase(); renderEvents(); };
       $('#limit').onchange = load;
       $('#refresh').onclick = load;
       document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#seg button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); filter=b.dataset.f; renderEvents(); });
-
       load();
-      setInterval(load, 20000); // live refresh
+      setInterval(()=>{ if(!openHash) load(); }, 20000);
     </script>
   </body>
 </html>
