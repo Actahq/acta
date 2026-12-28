@@ -33,19 +33,10 @@
       .menu-pop a { padding:12px 14px; border-radius:9px; font-size:15px; color:#cfc6b4; transition:background .18s, color .18s; }
       .menu-pop a:hover { background:rgba(255,90,31,.12); color:var(--cream); }
 
-      @media (pointer:fine) {
-        * { cursor:none !important; }
-        .cursor-dot, .cursor-ring { position:fixed; top:0; left:0; pointer-events:none; z-index:9999; border-radius:50%; transform:translate(-50%,-50%); }
-        .cursor-dot { width:7px; height:7px; background:#fff; mix-blend-mode:difference; }
-        .cursor-ring { width:34px; height:34px; border:1.5px solid var(--orange); transition:width .2s ease, height .2s ease, background .2s ease; }
-        .cursor-ring.hot { width:56px; height:56px; background:rgba(255,90,31,.14); }
-      }
-      @media (pointer:coarse) { .cursor-dot, .cursor-ring { display:none; } }
       @media (max-width:560px){ .bar { width:calc(100% - 44px); } }
     </style>
   </head>
   <body>
-    <div class="cursor-ring" aria-hidden="true"></div><div class="cursor-dot" aria-hidden="true"></div>
 
     <main class="splash">
       <div class="bar">
@@ -64,17 +55,6 @@
     </main>
 
     <script>
-      /* Custom cursor (fine pointers only) */
-      if(matchMedia('(pointer:fine)').matches){
-        const dot=document.querySelector('.cursor-dot'), ring=document.querySelector('.cursor-ring');
-        let mx=innerWidth/2, my=innerHeight/2, rx=mx, ry=my;
-        addEventListener('mousemove',e=>{ mx=e.clientX; my=e.clientY; dot.style.left=mx+'px'; dot.style.top=my+'px'; });
-        (function r(){ rx+=(mx-rx)*0.2; ry+=(my-ry)*0.2; ring.style.left=rx+'px'; ring.style.top=ry+'px'; requestAnimationFrame(r); })();
-        const hot='a,button,.menu-trigger';
-        document.addEventListener('mouseover',e=>{ if(e.target.closest&&e.target.closest(hot)) ring.classList.add('hot'); });
-        document.addEventListener('mouseout',e=>{ if(e.target.closest&&e.target.closest(hot)) ring.classList.remove('hot'); });
-        addEventListener('mousedown',()=>ring.classList.add('hot')); addEventListener('mouseup',()=>ring.classList.remove('hot'));
-      }
       /* Menu dropdown — click toggle (touch), hover handled by CSS */
       (function(){ const wrap=document.querySelector('.menu-wrap'), t=document.querySelector('.menu-trigger'), p=document.querySelector('.menu-pop'); if(!t) return;
         t.addEventListener('click',e=>{ e.preventDefault(); const open=p.classList.toggle('open'); t.setAttribute('aria-expanded', open); });
