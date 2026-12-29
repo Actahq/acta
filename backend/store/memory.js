@@ -7,7 +7,8 @@ export function createMemoryStore() {
   const usage = new Map();          // `${day}:${id}` -> {allowed, blocked}
   const accounts = new Map();       // id -> { id, name, createdAt }
   const keys = new Map();           // keyHash -> { id, account_id, name, prefix, key_hash, created_at, revoked_at }
-  const users = new Map();          // sub -> { id, email, account_id, created_at }
+  const users = new Map();          // id -> { id, email, account_id, created_at }
+  const loginCodes = new Map();     // email -> { code_hash, expires_at, attempts }
 
   return {
     kind: "memory",
@@ -31,8 +32,30 @@ export function createMemoryStore() {
       users.set(u.id, rec);
       return rec;
     },
-    async getUserBySub(sub) {
-      return users.get(sub) || null;
+    async getUserById(id) {
+      return users.get(id) || null;
+    },
+    async getUserByEmail(email) {
+      const e = String(email).toLowerCase();
+      for (const u of users.values()) if ((u.email || "").toLowerCase() === e) return u;
+      return null;
+    },
+
+    // --- passwordless login codes ---
+    async putLoginCode(email, codeHash, expiresAt) {
+      loginCodes.set(String(email).toLowerCase(), { code_hash: codeHash, expires_at: expiresAt, attempts: 0 });
+    },
+    async getLoginCode(email) {
+      return loginCodes.get(String(email).toLowerCase()) || null;
+    },
+    async bumpLoginAttempt(email) {
+      const rec = loginCodes.get(String(email).toLowerCase());
+      if (!rec) return 0;
+      rec.attempts += 1;
+      return rec.attempts;
+    },
+    async clearLoginCode(email) {
+      loginCodes.delete(String(email).toLowerCase());
     },
     async addKey(accountId, keyHash, meta = {}) {
       keys.set(keyHash, {

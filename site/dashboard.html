@@ -192,55 +192,52 @@
     </div>
 
     <script type="module">
-      import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-
       const CFG = window.ACTA_CONFIG || {};
       const API = (CFG.API || "https://acta-ledger.onrender.com").replace(/\/$/, "");
-      const configured = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-PROJECT") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-ANON");
 
       const $ = (s) => document.querySelector(s);
       const show = (id) => { $("#view-login").classList.add("hide"); $("#view-app").classList.add("hide"); $(id).classList.remove("hide"); };
       const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
       const fmtTs = (t) => { try { return new Date(t).toLocaleString(); } catch { return t; } };
 
-      let sb = null, token = null, logCache = [];
+      let token = localStorage.getItem("acta_token") || null, logCache = [];
 
-      if (!configured) {
-        show("#view-login");
-        $("#step-email").classList.add("hide");
-        $("#config-warn").innerHTML = "⚠ Not configured yet. Set <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in <code>acta-config.js</code>.";
-      } else {
-        sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
-        const { data } = await sb.auth.getSession();
-        if (data.session) { token = data.session.access_token; await boot(data.session); }
-        else show("#view-login");
-        sb.auth.onAuthStateChange((_e, session) => { if (session && !token) { token = session.access_token; boot(session); } });
-      }
+      // Restore a saved session; boot() falls back to the login on any failure.
+      if (token) boot(); else show("#view-login");
 
-      // ---------- login ----------
+      // ---------- login (Acta's own email-code auth) ----------
       $("#send-code")?.addEventListener("click", sendCode);
       $("#resend")?.addEventListener("click", (e) => { e.preventDefault(); sendCode(); });
       $("#verify-code")?.addEventListener("click", verifyCode);
+      $("#email")?.addEventListener("keydown", (e) => { if (e.key === "Enter") sendCode(); });
+      $("#code")?.addEventListener("keydown", (e) => { if (e.key === "Enter") verifyCode(); });
+
       async function sendCode() {
         const email = $("#email").value.trim(); $("#login-err").textContent = "";
         if (!email) return ($("#login-err").textContent = "Enter your email.");
         $("#send-code").textContent = "Sending…"; $("#send-code").disabled = true;
-        const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-        $("#send-code").textContent = "Email me a code"; $("#send-code").disabled = false;
-        if (error) return ($("#login-err").textContent = error.message);
-        $("#step-email").classList.add("hide"); $("#step-code").classList.remove("hide");
-        $("#code-dest").textContent = email; $("#code").focus();
+        try {
+          const r = await fetch(API + "/v1/auth/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || "couldn't send a code");
+          $("#step-email").classList.add("hide"); $("#step-code").classList.remove("hide");
+          $("#code-dest").textContent = email; $("#code").focus();
+        } catch (e) { $("#login-err").textContent = e.message; }
+        finally { $("#send-code").textContent = "Email me a code"; $("#send-code").disabled = false; }
       }
       async function verifyCode() {
-        const email = $("#email").value.trim(), tok = $("#code").value.trim(); $("#login-err").textContent = "";
-        if (!tok) return ($("#login-err").textContent = "Enter the code.");
+        const email = $("#email").value.trim(), code = $("#code").value.trim(); $("#login-err").textContent = "";
+        if (!code) return ($("#login-err").textContent = "Enter the code.");
         $("#verify-code").textContent = "Verifying…"; $("#verify-code").disabled = true;
-        const { data, error } = await sb.auth.verifyOtp({ email, token: tok, type: "email" });
-        $("#verify-code").textContent = "Verify & sign in"; $("#verify-code").disabled = false;
-        if (error) return ($("#login-err").textContent = error.message);
-        token = data.session.access_token; boot(data.session);
+        try {
+          const r = await fetch(API + "/v1/auth/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, code }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || "couldn't verify");
+          token = d.token; localStorage.setItem("acta_token", token); boot();
+        } catch (e) { $("#login-err").textContent = e.message; }
+        finally { $("#verify-code").textContent = "Verify & sign in"; $("#verify-code").disabled = false; }
       }
-      $("#signout")?.addEventListener("click", async () => { await sb.auth.signOut(); token = null; location.reload(); });
+      $("#signout")?.addEventListener("click", () => { localStorage.removeItem("acta_token"); token = null; location.reload(); });
 
       // ---------- API ----------
       async function api(path) {
@@ -255,17 +252,21 @@
       }
 
       // ---------- boot the dashboard ----------
-      async function boot(session) {
-        show("#view-app");
-        $("#who").textContent = session.user?.email || "";
+      async function boot() {
+        let me;
         try {
-          const me = await api("/v1/me");
-          $("#plan-badge").textContent = me.org.plan;
-          $("#plan-badge").className = "plan-badge " + me.org.plan;
+          me = await api("/v1/me");
         } catch (e) {
-          $("#tiles").innerHTML = `<div class="tile"><div class="k">Couldn't reach the API</div><div class="v" style="font-size:16px">${esc(e.message)}</div></div>`;
+          // invalid/expired session, or API unreachable → back to login
+          localStorage.removeItem("acta_token"); token = null;
+          show("#view-login");
+          $("#login-err").textContent = /401|unknown|session|token/i.test(e.message) ? "Session expired — sign in again." : "Couldn't reach the server. Try again shortly.";
           return;
         }
+        show("#view-app");
+        $("#who").textContent = me.user.email || "";
+        $("#plan-badge").textContent = me.org.plan;
+        $("#plan-badge").className = "plan-badge " + me.org.plan;
         loadUsage(); loadAgents(); loadLogs(); loadKeys();
       }
 

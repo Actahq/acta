@@ -46,9 +46,33 @@ export function createPostgresStore(connectionString) {
       );
       return { id: u.id, email: u.email ?? null, account_id: u.accountId };
     },
-    async getUserBySub(sub) {
-      const { rows } = await pool.query(`select id, email, account_id from users where id=$1`, [sub]);
+    async getUserById(id) {
+      const { rows } = await pool.query(`select id, email, account_id from users where id=$1`, [id]);
       return rows[0] || null;
+    },
+    async getUserByEmail(email) {
+      const { rows } = await pool.query(`select id, email, account_id from users where lower(email)=lower($1) limit 1`, [email]);
+      return rows[0] || null;
+    },
+
+    // --- passwordless login codes ---
+    async putLoginCode(email, codeHash, expiresAt) {
+      await pool.query(
+        `insert into login_codes (email, code_hash, expires_at, attempts) values (lower($1),$2,$3,0)
+         on conflict (email) do update set code_hash=$2, expires_at=$3, attempts=0, created_at=now()`,
+        [email, codeHash, expiresAt]
+      );
+    },
+    async getLoginCode(email) {
+      const { rows } = await pool.query(`select code_hash, expires_at, attempts from login_codes where email=lower($1)`, [email]);
+      return rows[0] || null;
+    },
+    async bumpLoginAttempt(email) {
+      const { rows } = await pool.query(`update login_codes set attempts=attempts+1 where email=lower($1) returning attempts`, [email]);
+      return rows[0] ? rows[0].attempts : 0;
+    },
+    async clearLoginCode(email) {
+      await pool.query(`delete from login_codes where email=lower($1)`, [email]);
     },
     async addKey(accountId, keyHash, meta = {}) {
       await pool.query(

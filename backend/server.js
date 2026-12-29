@@ -20,7 +20,8 @@ import { checkReceipt, verifyChain, hashReceipt, GENESIS } from "./verify.js";
 import { seedStore } from "./seed-data.js";
 import { evaluate } from "./policy.js";
 import { signHashHex, SERVER_PUBLIC_KEY_PEM } from "./signer.js";
-import { verifyJwt } from "./auth.js";
+import { issueSession, verifySession } from "./auth.js";
+import { sendLoginCode } from "./mailer.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 4000;
@@ -75,29 +76,62 @@ async function requireKey(req, res, next) {
   next();
 }
 
-// Resolve the logged-in user from a Supabase Auth JWT (the dashboard credential,
-// distinct from machine API keys). First login auto-creates the user's org.
+// Resolve the logged-in user from an Acta session token (the dashboard
+// credential, distinct from machine API keys). Issued by the OTP flow below.
 async function requireUser(req, res, next) {
   try {
     const token = (req.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    if (!token) return res.status(401).json({ error: "missing bearer token" });
-    const claims = await verifyJwt(token);
-    if (!claims.sub) return res.status(401).json({ error: "invalid token (no subject)" });
-    let user = await store.getUserBySub(claims.sub);
-    if (!user) {
-      const acct = { id: genId("org"), name: claims.email || "My org", createdAt: new Date().toISOString() };
-      await store.createAccount(acct);
-      await store.createUser({ id: claims.sub, email: claims.email, accountId: acct.id });
-      user = { id: claims.sub, email: claims.email, account_id: acct.id };
-    }
+    if (!token) return res.status(401).json({ error: "missing session token" });
+    const claims = verifySession(token);
+    const user = await store.getUserById(claims.sub);
+    if (!user) return res.status(401).json({ error: "unknown session" });
     const account = await store.getAccount(user.account_id);
-    req.user = { sub: claims.sub, email: claims.email || user.email };
-    req.account = { id: account.id, name: account.name };
+    req.user = { id: user.id, email: user.email };
+    req.account = { id: account.id, name: account.name, plan: account.plan || "free" };
     next();
   } catch (e) {
     return res.status(401).json({ error: "auth failed: " + e.message });
   }
 }
+
+// --- Passwordless email login (our own auth, no third party) ---
+const genCode = () => String(Math.floor(100000 + Math.random() * 900000));
+const CODE_TTL_MS = 10 * 60 * 1000;
+const validEmail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+
+// Step 1: request a code. Always answers ok (don't leak which emails exist).
+app.post("/v1/auth/request", async (req, res) => {
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  if (!validEmail(email)) return res.status(400).json({ error: "a valid email is required" });
+  const code = genCode();
+  await store.putLoginCode(email, hashKey(code), new Date(Date.now() + CODE_TTL_MS).toISOString());
+  try { await sendLoginCode(email, code); } catch (e) { console.error("[auth] mail send failed:", e.message); }
+  res.json({ ok: true });
+});
+
+// Step 2: verify the code → mint a session. First login creates the org.
+app.post("/v1/auth/verify", async (req, res) => {
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const code = String(req.body?.code || "").trim();
+  if (!validEmail(email) || !code) return res.status(400).json({ error: "email and code are required" });
+  const rec = await store.getLoginCode(email);
+  if (!rec) return res.status(400).json({ error: "request a code first" });
+  if (new Date(rec.expires_at).getTime() < Date.now()) { await store.clearLoginCode(email); return res.status(400).json({ error: "that code expired — request a new one" }); }
+  const attempts = await store.bumpLoginAttempt(email);
+  if (attempts > 6) { await store.clearLoginCode(email); return res.status(429).json({ error: "too many attempts — request a new code" }); }
+  if (rec.code_hash !== hashKey(code)) return res.status(401).json({ error: "wrong code" });
+  await store.clearLoginCode(email);
+
+  let user = await store.getUserByEmail(email);
+  if (!user) {
+    const acct = { id: genId("org"), name: email, createdAt: new Date().toISOString() };
+    await store.createAccount(acct);
+    const id = genId("usr");
+    await store.createUser({ id, email, accountId: acct.id });
+    user = { id, email, account_id: acct.id };
+  }
+  res.json({ token: issueSession({ id: user.id, email }), email });
+});
 
 app.get("/healthz", (_req, res) => res.json({ ok: true, store: store.kind }));
 
@@ -107,7 +141,7 @@ app.get("/healthz", (_req, res) => res.json({ ok: true, store: store.kind }));
 const FREE_MONTHLY_CAP = Number(process.env.FREE_MONTHLY_CAP || 1000);
 const ENFORCE_FREE_CAP = process.env.ENFORCE_FREE_CAP === "true";
 
-// --- Dashboard endpoints (logged-in user via Supabase JWT) ---
+// --- Dashboard endpoints (logged-in user via Acta session token) ---
 app.get("/v1/me", requireUser, (req, res) => {
   res.json({
     user: { email: req.user.email },

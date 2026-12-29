@@ -12,8 +12,16 @@ services:
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL
-        sync: false        # Render will prompt you — paste your Supabase URL
+        sync: false         # paste your Neon connection string
+      - key: SESSION_SECRET
+        generateValue: true # signs dashboard session tokens
+      - key: ACTA_SIGNING_KEY
+        sync: false         # persistent ed25519 signing key (ledger root of trust)
+      - key: RESEND_API_KEY
+        sync: false         # optional — login emails; without it codes log to server
+      - key: ACTA_MAIL_FROM
+        sync: false         # optional — e.g. "Acta <login@yourdomain>"
       - key: API_KEYS
-        generateValue: true # Render makes a random write key; copy it for seeding
+        generateValue: true # admin write key for seeding/ops
       - key: SEED
         value: "true"       # fills the ledger with demo data on first boot

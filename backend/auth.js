@@ -1,57 +1,47 @@
-// auth.js — verify a Supabase Auth JWT (the logged-in user's session token).
+// auth.js — Acta's own session tokens. No external auth provider.
 //
-// Supabase issues either HS256 tokens (signed with the project JWT secret) or
-// asymmetric tokens (RS256/ES256, verified against the project's JWKS). We
-// support both: HS256 when SUPABASE_JWT_SECRET is set, otherwise JWKS fetched
-// from SUPABASE_JWKS_URL (or derived from SUPABASE_URL). No external deps.
+// After a user proves their email (via the OTP flow in server.js), we mint a
+// compact HS256 JWT signed with SESSION_SECRET. requireUser verifies it. In
+// production set SESSION_SECRET; in local dev we persist a generated one so
+// sessions survive restarts. No dependencies — just node:crypto.
 
-import { createHmac, timingSafeEqual, createPublicKey, verify as cryptoVerify } from "node:crypto";
+import { createHmac, timingSafeEqual, randomBytes } from "node:crypto";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+function sessionSecret() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  const f = join(__dirname, ".acta-session-secret");
+  if (existsSync(f)) return readFileSync(f, "utf8").trim();
+  const s = randomBytes(32).toString("hex");
+  try { writeFileSync(f, s); } catch {}
+  console.warn("[auth] using a generated dev SESSION_SECRET — set SESSION_SECRET in production");
+  return s;
+}
+const SECRET = sessionSecret();
+
+const b64url = (buf) => Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const b64urlToBuf = (s) => Buffer.from(String(s).replace(/-/g, "+").replace(/_/g, "/"), "base64");
 
-let _jwksCache = { url: null, keys: {}, at: 0 };
-async function getJwk(kid) {
-  const url = process.env.SUPABASE_JWKS_URL ||
-    (process.env.SUPABASE_URL ? `${process.env.SUPABASE_URL.replace(/\/$/, "")}/auth/v1/.well-known/jwks.json` : null);
-  if (!url) throw new Error("no JWKS url configured");
-  const fresh = Date.now() - _jwksCache.at < 10 * 60 * 1000;
-  if (!(_jwksCache.url === url && fresh && _jwksCache.keys[kid])) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`jwks fetch failed (${res.status})`);
-    const { keys } = await res.json();
-    _jwksCache = { url, keys: Object.fromEntries((keys || []).map((k) => [k.kid, k])), at: Date.now() };
-  }
-  const jwk = _jwksCache.keys[kid];
-  if (!jwk) throw new Error("signing key not found in JWKS");
-  return jwk;
+/** Mint a session token for a verified user. */
+export function issueSession({ id, email }, ttlDays = 30) {
+  const h = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const p = b64url(JSON.stringify({ sub: id, email, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + ttlDays * 86400 }));
+  const s = b64url(createHmac("sha256", SECRET).update(`${h}.${p}`).digest());
+  return `${h}.${p}.${s}`;
 }
 
-/** Verify a Supabase JWT and return { sub, email }. Throws on any failure. */
-export async function verifyJwt(token) {
+/** Verify a session token and return { sub, email }. Throws on any failure. */
+export function verifySession(token) {
   const [h, p, s] = String(token).split(".");
   if (!h || !p || !s) throw new Error("malformed token");
-  const header = JSON.parse(b64urlToBuf(h).toString("utf8"));
-  const payload = JSON.parse(b64urlToBuf(p).toString("utf8"));
-  const signingInput = `${h}.${p}`;
+  const expected = createHmac("sha256", SECRET).update(`${h}.${p}`).digest();
   const sig = b64urlToBuf(s);
-
-  if (header.alg === "HS256") {
-    const secret = process.env.SUPABASE_JWT_SECRET;
-    if (!secret) throw new Error("HS256 token but SUPABASE_JWT_SECRET not set");
-    const expected = createHmac("sha256", secret).update(signingInput).digest();
-    if (sig.length !== expected.length || !timingSafeEqual(sig, expected)) throw new Error("bad signature");
-  } else if (header.alg === "RS256" || header.alg === "ES256") {
-    const key = createPublicKey({ key: await getJwk(header.kid), format: "jwk" });
-    const data = Buffer.from(signingInput);
-    const ok = header.alg === "RS256"
-      ? cryptoVerify("sha256", data, key, sig)
-      : cryptoVerify("sha256", data, { key, dsaEncoding: "ieee-p1363" }, sig);
-    if (!ok) throw new Error("bad signature");
-  } else {
-    throw new Error(`unsupported alg ${header.alg}`);
-  }
-
-  if (payload.exp && Date.now() / 1000 > payload.exp) throw new Error("token expired");
-  const email = payload.email || (payload.user_metadata && payload.user_metadata.email) || null;
-  return { sub: payload.sub, email };
+  if (sig.length !== expected.length || !timingSafeEqual(sig, expected)) throw new Error("bad signature");
+  const payload = JSON.parse(b64urlToBuf(p).toString("utf8"));
+  if (payload.exp && Date.now() / 1000 > payload.exp) throw new Error("session expired");
+  return { sub: payload.sub, email: payload.email };
 }

@@ -9,3 +9,6 @@ coverage/
 # server signing key (dev only — never commit)
 backend/.acta-signing-key.pem
 .acta-signing-key.pem
+
+# Dev-only generated session secret (never commit)
+backend/.acta-session-secret
