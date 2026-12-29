@@ -101,9 +101,49 @@ async function requireUser(req, res, next) {
 
 app.get("/healthz", (_req, res) => res.json({ ok: true, store: store.kind }));
 
+// Free-tier metering. The cap is always shown in the dashboard; enforcement on
+// the write path is a switch (ENFORCE_FREE_CAP) so we can turn the paywall on
+// deliberately without surprising live integrations.
+const FREE_MONTHLY_CAP = Number(process.env.FREE_MONTHLY_CAP || 1000);
+const ENFORCE_FREE_CAP = process.env.ENFORCE_FREE_CAP === "true";
+
 // --- Dashboard endpoints (logged-in user via Supabase JWT) ---
 app.get("/v1/me", requireUser, (req, res) => {
-  res.json({ user: { email: req.user.email }, org: { id: req.account.id, name: req.account.name, plan: "free" } });
+  res.json({
+    user: { email: req.user.email },
+    org: { id: req.account.id, name: req.account.name, plan: req.account.plan || "free" },
+  });
+});
+
+// Org usage + plan + where they stand against the free cap (the metering surface).
+app.get("/v1/usage", requireUser, async (req, res) => {
+  const u = await store.accountUsage(req.account.id);
+  const plan = req.account.plan || "free";
+  const cap = plan === "free" ? FREE_MONTHLY_CAP : null;
+  res.json({
+    plan,
+    agents: u.agents,
+    usage: { allowed: u.allowed, blocked: u.blocked, total: u.total },
+    month: {
+      actions: u.monthActions,
+      cap,
+      remaining: cap == null ? null : Math.max(0, cap - u.monthActions),
+      enforced: ENFORCE_FREE_CAP,
+    },
+  });
+});
+
+// Account-scoped compliance log: every receipt across the org's agents, filterable
+// by agent / result / date. Powers the dashboard audit trail and CSV/JSON export.
+app.get("/v1/logs", requireUser, async (req, res) => {
+  const receipts = await store.accountReceipts(req.account.id, {
+    agent: req.query.agent ? String(req.query.agent) : null,
+    result: req.query.result ? String(req.query.result) : null,
+    from: req.query.from ? String(req.query.from) : null,
+    to: req.query.to ? String(req.query.to) : null,
+    limit: req.query.limit ? Number(req.query.limit) : 500,
+  });
+  res.json({ receipts });
 });
 
 // Mint a named API key for the user's org (the raw key is shown only once).
@@ -226,6 +266,23 @@ app.post("/v1/log", requireKey, async (req, res) => {
   }
   if (!req.account.admin && passport.account_id && passport.account_id !== req.account.id) {
     return res.status(403).json({ error: "this agent belongs to another account" });
+  }
+
+  // Free-tier cap: block writes once a free org exceeds its monthly action
+  // allowance (admin keys and non-free plans are exempt). This is the paywall.
+  if (ENFORCE_FREE_CAP && !req.account.admin) {
+    const acct = await store.getAccount(req.account.id);
+    if (acct && (acct.plan || "free") === "free") {
+      const used = await store.accountMonthActions(req.account.id);
+      if (used >= FREE_MONTHLY_CAP) {
+        return res.status(402).json({
+          error: "free monthly limit reached",
+          limit: FREE_MONTHLY_CAP,
+          used,
+          upgrade: "https://acta-1.vercel.app/pricing",
+        });
+      }
+    }
   }
 
   const idemKey = req.get("idempotency-key");

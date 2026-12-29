@@ -6,6 +6,9 @@ create table if not exists accounts (
   created_at  text not null
 );
 
+-- Billing plan: 'free' | 'pro' | 'team'. Stripe flips this on checkout.
+alter table accounts add column if not exists plan text default 'free';
+
 create table if not exists api_keys (
   key_hash    text primary key,          -- sha256 of the API key (never the key itself)
   account_id  text not null references accounts(id),
@@ -57,6 +60,7 @@ create table if not exists receipts (
 
 create index if not exists receipts_by_passport on receipts (passport_id, seq);
 create index if not exists receipts_by_action on receipts (action);
+create index if not exists receipts_by_ts on receipts (ts);
 
 create table if not exists usage (
   day           date not null,

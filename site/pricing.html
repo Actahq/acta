@@ -41,6 +41,10 @@
       .price span { font-size:14px; font-weight:400; color:var(--muted); }
       .feat { margin-top:auto; padding-top:30px; color:#a8a192; font-size:14px; line-height:2.05; }
       .feat div::before { content:'+'; color:var(--orange); margin-right:10px; }
+      .cta { margin-top:24px; text-align:center; padding:12px 14px; border-radius:11px; border:1px solid var(--line); font-size:14px; transition:border-color .18s,color .18s,background .18s; }
+      .cta:hover { border-color:var(--orange); }
+      .cta.primary { background:var(--orange); border-color:var(--orange); color:var(--ink); font-weight:600; }
+      .cta.primary:hover { filter:brightness(1.06); }
       .foot { margin-top:60px; color:var(--muted); font-size:14px; }
       .foot a { color:var(--cream); border-bottom:1px solid var(--line); }
       @media (max-width:760px){ .grid{grid-template-columns:1fr;} }
@@ -56,6 +60,7 @@
             <a href="./pricing.html">Pricing</a>
             <a href="https://github.com/Actahq/acta" target="_blank" rel="noreferrer">Developers</a>
             <a href="./explorer">View full ledger</a>
+            <a href="./dashboard">Dashboard</a>
           </div>
         </div>
         <a class="wordmark" href="./index.html">acta</a>
@@ -72,16 +77,19 @@
           <h3>OPEN</h3>
           <div class="price">$0</div>
           <div class="feat"><div>Unlimited public passports</div><div>Full public ledger + verification</div><div>Hash-chained signed receipts</div></div>
+          <a class="cta" href="./dashboard">Start free →</a>
         </article>
         <article class="card featured">
           <h3>PRO</h3>
           <div class="price">$49 <span>/ mo</span></div>
           <div class="feat"><div>Private ledgers + scoped sharing</div><div>Real-time policy enforcement</div><div>Anomaly alerts + blocklist feed</div></div>
+          <a class="cta primary" href="./dashboard">Upgrade in dashboard →</a>
         </article>
         <article class="card">
           <h3>ENTERPRISE</h3>
           <div class="price">Talk</div>
           <div class="feat"><div>Court-ready compliance exports</div><div>EU AI Act Article 12 mapping</div><div>Agent action insurance (beta)</div></div>
+          <a class="cta" href="https://github.com/Actahq/acta" target="_blank" rel="noreferrer">Reach the team →</a>
         </article>
       </div>
       <p class="foot">Questions on a plan? <a href="https://github.com/Actahq/acta" target="_blank" rel="noreferrer">Reach the team →</a></p>

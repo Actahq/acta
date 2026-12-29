@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Acta — compliance dashboard for agent passport holders." />
+    <title>acta · dashboard</title>
+    <link rel="icon" href="./assets/acta-logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600&family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+      :root { --ink:#0a0a0b; --panel:#141412; --panel2:#1b1b18; --cream:#e6d6bd; --muted:#8c8578; --line:rgba(230,214,189,.18); --orange:#ff5a1f; --green:#5fb37a; --red:#e06a5a; }
+      * { box-sizing:border-box; }
+      html,body { height:100%; }
+      body { margin:0; background:var(--ink); color:var(--cream); font-family:'DM Sans',sans-serif; -webkit-font-smoothing:antialiased; }
+      a { color:inherit; text-decoration:none; }
+      button { font:inherit; color:inherit; cursor:pointer; }
+      .mono { font-family:'DM Mono',monospace; }
+
+      /* top bar */
+      header { position:sticky; top:0; z-index:40; display:flex; align-items:center; justify-content:space-between; gap:18px; padding:16px clamp(18px,4vw,48px); background:rgba(10,10,11,.82); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+      .brand { font-family:'Quicksand',sans-serif; font-weight:500; font-size:22px; }
+      .brand a { color:var(--cream); }
+      .hgroup { display:flex; align-items:center; gap:14px; font-size:14px; }
+      .plan-badge { font-family:'DM Mono',monospace; font-size:12px; letter-spacing:.04em; text-transform:uppercase; padding:4px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+      .plan-badge.pro, .plan-badge.team { color:var(--ink); background:var(--orange); border-color:var(--orange); }
+      .email { color:var(--muted); }
+      .btn { border:1px solid var(--line); background:transparent; border-radius:10px; padding:8px 14px; font-size:14px; transition:border-color .18s, color .18s, background .18s; }
+      .btn:hover { border-color:var(--orange); color:var(--cream); }
+      .btn.primary { background:var(--orange); border-color:var(--orange); color:var(--ink); font-weight:600; }
+      .btn.primary:hover { filter:brightness(1.06); }
+      .btn.sm { padding:5px 10px; font-size:13px; }
+
+      main { max-width:1180px; margin:0 auto; padding:clamp(20px,4vw,40px) clamp(18px,4vw,48px) 80px; }
+
+      /* login */
+      .center { min-height:70vh; display:flex; align-items:center; justify-content:center; }
+      .card { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:32px; }
+      .login { width:min(420px,100%); text-align:center; }
+      .login h1 { font-family:'Quicksand',sans-serif; font-weight:500; font-size:26px; margin:0 0 6px; }
+      .login p { color:var(--muted); font-size:14px; margin:0 0 22px; }
+      .field { width:100%; background:var(--panel2); border:1px solid var(--line); border-radius:11px; color:var(--cream); padding:13px 14px; font-size:15px; font-family:inherit; margin-bottom:12px; }
+      .field:focus { outline:none; border-color:var(--orange); }
+      .note { font-size:12.5px; color:var(--muted); margin-top:14px; line-height:1.5; }
+      .err { color:var(--red); font-size:13px; margin-top:10px; min-height:16px; }
+
+      h2.section { font-family:'Quicksand',sans-serif; font-weight:500; font-size:15px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:38px 0 14px; }
+
+      /* overview tiles */
+      .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
+      .tile { background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:18px 20px; }
+      .tile .k { font-size:13px; color:var(--muted); margin-bottom:8px; }
+      .tile .v { font-family:'DM Mono',monospace; font-size:30px; line-height:1; }
+      .tile .v small { font-size:14px; color:var(--muted); }
+      .tile .v.green { color:var(--green); } .tile .v.red { color:var(--red); }
+
+      /* usage / plan */
+      .usage { background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:22px; display:grid; grid-template-columns:1fr auto; gap:20px; align-items:center; }
+      .bar-track { height:10px; background:var(--panel2); border-radius:999px; overflow:hidden; margin:12px 0 8px; }
+      .bar-fill { height:100%; background:var(--orange); border-radius:999px; width:0; transition:width .5s ease; }
+      .bar-fill.warn { background:#e0a84a; } .bar-fill.full { background:var(--red); }
+      .usage .meta { font-size:13.5px; color:var(--muted); }
+      .usage .up { text-align:right; }
+
+      /* generic panels + tables */
+      .panel { background:var(--panel); border:1px solid var(--line); border-radius:15px; overflow:hidden; }
+      table { width:100%; border-collapse:collapse; font-size:13.5px; }
+      th { text-align:left; font-weight:500; color:var(--muted); font-size:12px; letter-spacing:.04em; text-transform:uppercase; padding:13px 16px; border-bottom:1px solid var(--line); background:var(--panel2); }
+      td { padding:12px 16px; border-bottom:1px solid var(--line); vertical-align:top; }
+      tr:last-child td { border-bottom:0; }
+      tr.clickable:hover td { background:rgba(255,90,31,.06); cursor:pointer; }
+      .pill { font-family:'DM Mono',monospace; font-size:11.5px; padding:3px 8px; border-radius:999px; display:inline-block; }
+      .pill.allowed { color:var(--green); background:rgba(95,179,122,.12); }
+      .pill.blocked { color:var(--red); background:rgba(224,106,90,.12); }
+      .scopes { display:flex; flex-wrap:wrap; gap:5px; }
+      .scope { font-family:'DM Mono',monospace; font-size:11.5px; color:var(--muted); background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:2px 7px; }
+
+      .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+      .toolbar select, .toolbar input { background:var(--panel); border:1px solid var(--line); border-radius:9px; color:var(--cream); padding:8px 11px; font-size:13px; font-family:inherit; }
+      .toolbar .spacer { flex:1; }
+      .muted { color:var(--muted); } .empty { padding:26px 16px; color:var(--muted); font-size:14px; text-align:center; }
+      .rowflex { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+      .keyrow code { font-family:'DM Mono',monospace; font-size:13px; }
+      .reveal { background:var(--panel2); border:1px dashed var(--orange); border-radius:11px; padding:14px; margin-top:12px; font-family:'DM Mono',monospace; font-size:13px; word-break:break-all; }
+      .hide { display:none !important; }
+      .flash { font-size:13px; color:var(--green); }
+      .detail td { background:var(--panel2); }
+      .kv { display:grid; grid-template-columns:120px 1fr; gap:6px 16px; font-size:13px; }
+      .kv .kk { color:var(--muted); } .kv .vv { font-family:'DM Mono',monospace; word-break:break-all; }
+    </style>
+  </head>
+  <body>
+    <!-- ===== Logged out ===== -->
+    <div id="view-login" class="center hide">
+      <div class="card login">
+        <h1>acta dashboard</h1>
+        <p>Sign in to view your agents' record.</p>
+        <div id="step-email">
+          <input id="email" class="field" type="email" placeholder="you@company.com" autocomplete="email" />
+          <button id="send-code" class="btn primary" style="width:100%">Email me a code</button>
+        </div>
+        <div id="step-code" class="hide">
+          <input id="code" class="field mono" inputmode="numeric" placeholder="6-digit code" autocomplete="one-time-code" />
+          <button id="verify-code" class="btn primary" style="width:100%">Verify &amp; sign in</button>
+          <div class="note">We emailed a code to <span id="code-dest"></span>. Didn't get it? <a href="#" id="resend" style="color:var(--orange)">Resend</a></div>
+        </div>
+        <div id="login-err" class="err"></div>
+        <div class="note" id="config-warn"></div>
+      </div>
+    </div>
+
+    <!-- ===== Logged in ===== -->
+    <div id="view-app" class="hide">
+      <header>
+        <div class="brand"><a href="./">acta</a> <span class="muted" style="font-size:14px">/ dashboard</span></div>
+        <div class="hgroup">
+          <span id="plan-badge" class="plan-badge">free</span>
+          <span class="email" id="who"></span>
+          <button id="signout" class="btn sm">Sign out</button>
+        </div>
+      </header>
+      <main>
+        <h2 class="section">Overview</h2>
+        <div class="tiles" id="tiles"></div>
+
+        <h2 class="section">Plan &amp; usage</h2>
+        <div class="usage">
+          <div>
+            <div class="rowflex"><strong id="plan-line">Free plan</strong><span class="meta" id="cap-line"></span></div>
+            <div class="bar-track"><div class="bar-fill" id="bar"></div></div>
+            <div class="meta" id="usage-meta"></div>
+          </div>
+          <div class="up">
+            <button id="upgrade" class="btn primary">Upgrade to Pro</button>
+            <div class="meta" style="margin-top:8px">$49/mo · private logs, exports, retention</div>
+          </div>
+        </div>
+
+        <h2 class="section">Agents</h2>
+        <div class="panel" id="agents-panel"><div class="empty">Loading…</div></div>
+
+        <h2 class="section">Compliance log</h2>
+        <div class="toolbar">
+          <select id="f-agent"><option value="">All agents</option></select>
+          <select id="f-result"><option value="">All results</option><option value="allowed">Allowed</option><option value="blocked">Blocked</option></select>
+          <input id="f-from" type="date" title="From" />
+          <input id="f-to" type="date" title="To" />
+          <button id="f-apply" class="btn sm">Apply</button>
+          <span class="spacer"></span>
+          <span class="meta" id="log-count"></span>
+          <button id="exp-csv" class="btn sm">Export CSV</button>
+          <button id="exp-json" class="btn sm">Export JSON</button>
+        </div>
+        <div class="panel" id="log-panel"><div class="empty">Loading…</div></div>
+
+        <h2 class="section">API keys</h2>
+        <div class="toolbar">
+          <input id="key-name" class="field" style="width:220px;margin:0" placeholder="Key name (e.g. production)" />
+          <button id="key-create" class="btn sm">Create key</button>
+          <span class="flash" id="key-flash"></span>
+        </div>
+        <div id="key-reveal" class="reveal hide"></div>
+        <div class="panel" id="keys-panel"><div class="empty">Loading…</div></div>
+      </main>
+    </div>
+
+    <script type="module">
+      import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+      const CFG = window.ACTA_CONFIG || {};
+      const API = (CFG.API || "https://acta-ledger.onrender.com").replace(/\/$/, "");
+      const configured = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-PROJECT") && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes("YOUR-ANON");
+
+      const $ = (s) => document.querySelector(s);
+      const show = (id) => { $("#view-login").classList.add("hide"); $("#view-app").classList.add("hide"); $(id).classList.remove("hide"); };
+      const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
+      const fmtTs = (t) => { try { return new Date(t).toLocaleString(); } catch { return t; } };
+
+      let sb = null, token = null, logCache = [];
+
+      if (!configured) {
+        show("#view-login");
+        $("#step-email").classList.add("hide");
+        $("#config-warn").innerHTML = "⚠ Not configured yet. Set <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in <code>acta-config.js</code>.";
+      } else {
+        sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+        const { data } = await sb.auth.getSession();
+        if (data.session) { token = data.session.access_token; await boot(data.session); }
+        else show("#view-login");
+        sb.auth.onAuthStateChange((_e, session) => { if (session && !token) { token = session.access_token; boot(session); } });
+      }
+
+      // ---------- login ----------
+      $("#send-code")?.addEventListener("click", sendCode);
+      $("#resend")?.addEventListener("click", (e) => { e.preventDefault(); sendCode(); });
+      $("#verify-code")?.addEventListener("click", verifyCode);
+      async function sendCode() {
+        const email = $("#email").value.trim(); $("#login-err").textContent = "";
+        if (!email) return ($("#login-err").textContent = "Enter your email.");
+        $("#send-code").textContent = "Sending…"; $("#send-code").disabled = true;
+        const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+        $("#send-code").textContent = "Email me a code"; $("#send-code").disabled = false;
+        if (error) return ($("#login-err").textContent = error.message);
+        $("#step-email").classList.add("hide"); $("#step-code").classList.remove("hide");
+        $("#code-dest").textContent = email; $("#code").focus();
+      }
+      async function verifyCode() {
+        const email = $("#email").value.trim(), tok = $("#code").value.trim(); $("#login-err").textContent = "";
+        if (!tok) return ($("#login-err").textContent = "Enter the code.");
+        $("#verify-code").textContent = "Verifying…"; $("#verify-code").disabled = true;
+        const { data, error } = await sb.auth.verifyOtp({ email, token: tok, type: "email" });
+        $("#verify-code").textContent = "Verify & sign in"; $("#verify-code").disabled = false;
+        if (error) return ($("#login-err").textContent = error.message);
+        token = data.session.access_token; boot(data.session);
+      }
+      $("#signout")?.addEventListener("click", async () => { await sb.auth.signOut(); token = null; location.reload(); });
+
+      // ---------- API ----------
+      async function api(path) {
+        const r = await fetch(API + path, { headers: { Authorization: "Bearer " + token } });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+        return r.json();
+      }
+      async function apiPost(path, body) {
+        const r = await fetch(API + path, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+        return r.json();
+      }
+
+      // ---------- boot the dashboard ----------
+      async function boot(session) {
+        show("#view-app");
+        $("#who").textContent = session.user?.email || "";
+        try {
+          const me = await api("/v1/me");
+          $("#plan-badge").textContent = me.org.plan;
+          $("#plan-badge").className = "plan-badge " + me.org.plan;
+        } catch (e) {
+          $("#tiles").innerHTML = `<div class="tile"><div class="k">Couldn't reach the API</div><div class="v" style="font-size:16px">${esc(e.message)}</div></div>`;
+          return;
+        }
+        loadUsage(); loadAgents(); loadLogs(); loadKeys();
+      }
+
+      async function loadUsage() {
+        const u = await api("/v1/usage");
+        $("#tiles").innerHTML = `
+          <div class="tile"><div class="k">Agents</div><div class="v">${u.agents}</div></div>
+          <div class="tile"><div class="k">Actions logged</div><div class="v">${u.usage.total}</div></div>
+          <div class="tile"><div class="k">Allowed</div><div class="v green">${u.usage.allowed}</div></div>
+          <div class="tile"><div class="k">Blocked</div><div class="v red">${u.usage.blocked}</div></div>
+          <div class="tile"><div class="k">This month</div><div class="v">${u.month.actions}${u.month.cap ? ` <small>/ ${u.month.cap}</small>` : ""}</div></div>`;
+        const plan = u.plan;
+        $("#plan-line").textContent = plan === "free" ? "Free plan" : plan.charAt(0).toUpperCase() + plan.slice(1) + " plan";
+        if (u.month.cap) {
+          const pct = Math.min(100, Math.round((u.month.actions / u.month.cap) * 100));
+          const bar = $("#bar"); bar.style.width = pct + "%";
+          bar.className = "bar-fill" + (pct >= 100 ? " full" : pct >= 80 ? " warn" : "");
+          $("#cap-line").textContent = `${u.month.actions} / ${u.month.cap} this month`;
+          $("#usage-meta").textContent = u.month.enforced
+            ? (u.month.remaining > 0 ? `${u.month.remaining} actions left before writes are blocked.` : "Limit reached — new writes are blocked until you upgrade.")
+            : `${u.month.remaining} left on the free cap.`;
+          $("#upgrade").classList.remove("hide");
+        } else {
+          $("#bar").style.width = "100%";
+          $("#cap-line").textContent = "Unlimited";
+          $("#usage-meta").textContent = "No monthly cap on your plan.";
+          $(".usage .up").style.display = "none";
+        }
+      }
+
+      async function loadAgents() {
+        const { agents } = await api("/v1/agents");
+        const sel = $("#f-agent");
+        agents.forEach((a) => { const o = document.createElement("option"); o.value = a.id; o.textContent = `${a.name} (${a.id})`; sel.appendChild(o); });
+        if (!agents.length) return ($("#agents-panel").innerHTML = `<div class="empty">No agents yet. Register one with <code class="mono">POST /v1/agents</code>, then log actions via <code class="mono">POST /v1/log</code>.</div>`);
+        $("#agents-panel").innerHTML = `<table><thead><tr><th>Passport</th><th>Name</th><th>Owner</th><th>Scopes</th><th></th></tr></thead><tbody>${
+          agents.map((a) => `<tr>
+            <td class="mono">${esc(a.id)}</td>
+            <td>${esc(a.name)}</td>
+            <td class="muted">${esc(a.owner || "")}</td>
+            <td><div class="scopes">${(a.scopes || []).map((s) => `<span class="scope">${esc(s)}</span>`).join("")}</div></td>
+            <td><a class="btn sm" href="./explorer?agent=${encodeURIComponent(a.id)}">View ledger ↗</a></td>
+          </tr>`).join("")
+        }</tbody></table>`;
+      }
+
+      async function loadLogs() {
+        const q = new URLSearchParams();
+        if ($("#f-agent").value) q.set("agent", $("#f-agent").value);
+        if ($("#f-result").value) q.set("result", $("#f-result").value);
+        if ($("#f-from").value) q.set("from", $("#f-from").value);
+        if ($("#f-to").value) q.set("to", new Date($("#f-to").value + "T23:59:59").toISOString());
+        q.set("limit", "1000");
+        const { receipts } = await api("/v1/logs?" + q.toString());
+        logCache = receipts;
+        $("#log-count").textContent = `${receipts.length} record${receipts.length === 1 ? "" : "s"}`;
+        if (!receipts.length) return ($("#log-panel").innerHTML = `<div class="empty">No matching records.</div>`);
+        $("#log-panel").innerHTML = `<table><thead><tr><th>When</th><th>Agent</th><th>Action</th><th>Result</th><th>Seq</th><th>Hash</th></tr></thead><tbody>${
+          receipts.map((r, i) => `<tr class="clickable" data-i="${i}">
+            <td class="muted">${esc(fmtTs(r.ts))}</td>
+            <td>${esc(r.agent || r.passportId)}</td>
+            <td class="mono">${esc(r.action)}</td>
+            <td><span class="pill ${r.result}">${esc(r.result)}</span></td>
+            <td class="mono muted">${r.seq}</td>
+            <td class="mono muted">${esc((r.hash || "").slice(0, 12))}…</td>
+          </tr>`).join("")
+        }</tbody></table>`;
+        $("#log-panel").querySelectorAll("tr.clickable").forEach((tr) => tr.addEventListener("click", () => toggleDetail(tr)));
+      }
+
+      function toggleDetail(tr) {
+        const next = tr.nextElementSibling;
+        if (next && next.classList.contains("detail")) return next.remove();
+        const r = logCache[Number(tr.dataset.i)];
+        const row = document.createElement("tr"); row.className = "detail";
+        row.innerHTML = `<td colspan="6"><div class="kv">
+          <span class="kk">Agent</span><span class="vv">${esc(r.agent || "")} · ${esc(r.passportId)}</span>
+          <span class="kk">Action</span><span class="vv">${esc(r.action)}</span>
+          <span class="kk">Params</span><span class="vv">${esc(JSON.stringify(r.params || {}))}</span>
+          <span class="kk">Result</span><span class="vv">${esc(r.result)}${r.reason ? " — " + esc(r.reason) : ""}</span>
+          <span class="kk">Timestamp</span><span class="vv">${esc(r.ts)}</span>
+          <span class="kk">Hash</span><span class="vv">${esc(r.hash)}</span>
+          <span class="kk">Prev hash</span><span class="vv">${esc(r.prevHash)}</span>
+          <span class="kk">Signature</span><span class="vv">${esc((r.sig || "").slice(0, 80))}…</span>
+        </div></td>`;
+        tr.after(row);
+      }
+
+      $("#f-apply").addEventListener("click", loadLogs);
+      $("#exp-csv").addEventListener("click", () => exportLogs("csv"));
+      $("#exp-json").addEventListener("click", () => exportLogs("json"));
+      function exportLogs(kind) {
+        if (!logCache.length) return;
+        let blob, name;
+        if (kind === "json") { blob = new Blob([JSON.stringify(logCache, null, 2)], { type: "application/json" }); name = "acta-log.json"; }
+        else {
+          const cols = ["ts", "agent", "passportId", "action", "result", "reason", "seq", "hash", "prevHash", "sig"];
+          const rows = [cols.join(",")].concat(logCache.map((r) => cols.map((c) => `"${String(r[c] == null ? "" : typeof r[c] === "object" ? JSON.stringify(r[c]) : r[c]).replace(/"/g, '""')}"`).join(",")));
+          blob = new Blob([rows.join("\n")], { type: "text/csv" }); name = "acta-log.csv";
+        }
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+      }
+
+      async function loadKeys() {
+        const { keys } = await api("/v1/keys");
+        const active = keys.filter((k) => !k.revokedAt);
+        if (!keys.length) return ($("#keys-panel").innerHTML = `<div class="empty">No API keys yet. Create one to let your agent write to the ledger.</div>`);
+        $("#keys-panel").innerHTML = `<table><thead><tr><th>Name</th><th>Prefix</th><th>Created</th><th>Status</th><th></th></tr></thead><tbody>${
+          keys.map((k) => `<tr>
+            <td>${esc(k.name)}</td>
+            <td class="mono muted">${esc(k.prefix || "")}…</td>
+            <td class="muted">${esc(fmtTs(k.createdAt))}</td>
+            <td>${k.revokedAt ? '<span class="pill blocked">revoked</span>' : '<span class="pill allowed">active</span>'}</td>
+            <td>${k.revokedAt ? "" : `<button class="btn sm revoke" data-id="${esc(k.id)}">Revoke</button>`}</td>
+          </tr>`).join("")
+        }</tbody></table>`;
+        $("#keys-panel").querySelectorAll(".revoke").forEach((b) => b.addEventListener("click", async () => {
+          if (!confirm("Revoke this key? Any agent using it will stop being able to write.")) return;
+          await apiPost(`/v1/keys/${b.dataset.id}/revoke`); loadKeys();
+        }));
+      }
+
+      $("#key-create").addEventListener("click", async () => {
+        const name = $("#key-name").value.trim() || "default";
+        $("#key-flash").textContent = "";
+        try {
+          const k = await apiPost("/v1/keys", { name });
+          $("#key-reveal").classList.remove("hide");
+          $("#key-reveal").innerHTML = `<strong>${esc(k.name)}</strong> — copy this now, it's shown only once:<br><br>${esc(k.key)}`;
+          $("#key-name").value = ""; loadKeys();
+        } catch (e) { $("#key-flash").textContent = e.message; $("#key-flash").style.color = "var(--red)"; }
+      });
+
+      $("#upgrade").addEventListener("click", () => {
+        if (CFG.STRIPE_PAYMENT_LINK) window.open(CFG.STRIPE_PAYMENT_LINK, "_blank");
+        else location.href = "./pricing";
+      });
+    </script>
+  </body>
+</html>

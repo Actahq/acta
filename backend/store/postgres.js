@@ -32,8 +32,12 @@ export function createPostgresStore(connectionString) {
       return acct;
     },
     async getAccount(id) {
-      const { rows } = await pool.query(`select id, name from accounts where id=$1`, [id]);
+      const { rows } = await pool.query(`select id, name, coalesce(plan,'free') plan from accounts where id=$1`, [id]);
       return rows[0] || null;
+    },
+    async setPlan(accountId, plan) {
+      const { rowCount } = await pool.query(`update accounts set plan=$2 where id=$1`, [accountId, plan]);
+      return rowCount > 0;
     },
     async createUser(u) {
       await pool.query(
@@ -147,6 +151,44 @@ export function createPostgresStore(connectionString) {
       );
       const allowed = Number(rows[0].a), blocked = Number(rows[0].b);
       return { allowed, blocked, total: allowed + blocked };
+    },
+
+    async accountUsage(accountId) {
+      const a = await pool.query(`select count(*)::int n from passports where account_id=$1`, [accountId]);
+      const { rows } = await pool.query(
+        `select coalesce(sum(allowed_count),0) a, coalesce(sum(blocked_count),0) b,
+                coalesce(sum(case when day >= date_trunc('month', current_date)
+                                  then allowed_count + blocked_count else 0 end),0) m
+         from usage u join passports p on p.id = u.passport_id
+         where p.account_id = $1`, [accountId]
+      );
+      const allowed = Number(rows[0].a), blocked = Number(rows[0].b), monthActions = Number(rows[0].m);
+      return { agents: a.rows[0].n, allowed, blocked, total: allowed + blocked, monthActions };
+    },
+
+    async accountMonthActions(accountId) {
+      const { rows } = await pool.query(
+        `select coalesce(sum(allowed_count + blocked_count),0) m
+         from usage u join passports p on p.id = u.passport_id
+         where p.account_id = $1 and u.day >= date_trunc('month', current_date)`, [accountId]
+      );
+      return Number(rows[0].m);
+    },
+
+    async accountReceipts(accountId, opts = {}) {
+      const where = ["p.account_id = $1"];
+      const params = [accountId];
+      if (opts.agent)  { params.push(opts.agent);  where.push(`r.passport_id = $${params.length}`); }
+      if (opts.result) { params.push(opts.result); where.push(`r.result = $${params.length}`); }
+      if (opts.from)   { params.push(opts.from);    where.push(`r.ts >= $${params.length}`); }
+      if (opts.to)     { params.push(opts.to);      where.push(`r.ts <= $${params.length}`); }
+      const limit = Math.min(Number(opts.limit) || 500, 5000);
+      params.push(limit);
+      const { rows } = await pool.query(
+        `select r.raw, p.name from receipts r join passports p on p.id = r.passport_id
+         where ${where.join(" and ")} order by r.received_at desc limit $${params.length}`, params
+      );
+      return rows.map((row) => ({ ...JSON.parse(row.raw), agent: row.name }));
     },
   };
 }

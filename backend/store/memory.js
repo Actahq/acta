@@ -14,11 +14,17 @@ export function createMemoryStore() {
     async init() {},
 
     async createAccount(acct) {
-      accounts.set(acct.id, acct);
+      accounts.set(acct.id, { plan: "free", ...acct });
       return acct;
     },
     async getAccount(id) {
       return accounts.get(id) || null;
+    },
+    async setPlan(accountId, plan) {
+      const a = accounts.get(accountId);
+      if (!a) return false;
+      a.plan = plan;
+      return true;
     },
     async createUser(u) {
       const rec = { id: u.id, email: u.email ?? null, account_id: u.accountId, created_at: new Date().toISOString() };
@@ -101,6 +107,43 @@ export function createMemoryStore() {
         if (key.endsWith(":" + passportId)) { allowed += u.allowed; blocked += u.blocked; }
       }
       return { allowed, blocked, total: allowed + blocked };
+    },
+
+    // Org-level rollup across all of an account's agents (for the dashboard).
+    async accountUsage(accountId) {
+      const ids = new Set([...passports.values()].filter((p) => p.account_id === accountId).map((p) => p.id));
+      const month = new Date().toISOString().slice(0, 7); // YYYY-MM
+      let allowed = 0, blocked = 0, monthActions = 0;
+      for (const [key, u] of usage) {
+        const day = key.slice(0, 10), pid = key.slice(11);
+        if (!ids.has(pid)) continue;
+        allowed += u.allowed; blocked += u.blocked;
+        if (day.startsWith(month)) monthActions += u.allowed + u.blocked;
+      }
+      return { agents: ids.size, allowed, blocked, total: allowed + blocked, monthActions };
+    },
+
+    // Actions this month only (used by the free-cap gate on the write path).
+    async accountMonthActions(accountId) {
+      return (await this.accountUsage(accountId)).monthActions;
+    },
+
+    // Account-scoped receipt feed for the compliance log + export.
+    async accountReceipts(accountId, opts = {}) {
+      const byId = new Map([...passports.values()].filter((p) => p.account_id === accountId).map((p) => [p.id, p]));
+      const limit = Math.min(Number(opts.limit) || 500, 5000);
+      let out = [];
+      for (const [pid, p] of byId) {
+        for (const r of receipts.get(pid) || []) {
+          if (opts.agent && r.passportId !== opts.agent) continue;
+          if (opts.result && r.result !== opts.result) continue;
+          if (opts.from && r.ts < opts.from) continue;
+          if (opts.to && r.ts > opts.to) continue;
+          out.push({ ...r, agent: p.name });
+        }
+      }
+      out.sort((a, b) => (a.ts < b.ts ? 1 : -1));
+      return out.slice(0, limit);
     },
   };
 }
