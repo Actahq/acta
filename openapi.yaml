@@ -1,11 +1,7 @@
 openapi: 3.1.0
 info:
   title: Acta Ledger
-  description: >-
-    Register an AI agent passport and log its actions to the Acta public ledger.
-    The server scope-checks, signs, and hash-chains every action, and returns
-    whether the action is allowed under the agent's declared scopes.
-    Authenticate every request with your Acta API key as a Bearer token.
+  description: "Register an AI agent passport and log its actions to the Acta public ledger. The server scope-checks, signs, and hash-chains every action and returns whether it is allowed under the agent's declared scopes. Authenticate every request with your Acta API key as a Bearer token."
   version: 1.0.0
 servers:
   - url: https://acta-ledger.onrender.com
@@ -20,20 +16,21 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name, scopes]
+              required:
+                - name
+                - scopes
               properties:
                 name:
                   type: string
-                  description: The agent's name, e.g. "AtlasOps".
+                  description: "The agent's name, for example AtlasOps."
                 owner:
                   type: string
-                  description: The owning person or organization.
+                  description: "The owning person or organization."
                 scopes:
                   type: array
-                  items: { type: string }
-                  description: >-
-                    Allowed actions in Acta's scope grammar, e.g.
-                    ["read:catalog", "charge:payments <= $500", "post:invoice"].
+                  items:
+                    type: string
+                  description: "Allowed actions in Acta's scope grammar. Examples include read:catalog and charge:payments <= $500."
       responses:
         "201":
           description: Passport created.
@@ -42,31 +39,39 @@ paths:
               schema:
                 type: object
                 properties:
-                  id: { type: string, description: The passport id, e.g. AC-79CE26. }
-                  url: { type: string }
-                  scopes: { type: array, items: { type: string } }
+                  id:
+                    type: string
+                    description: "The passport id, for example AC-79CE26."
+                  url:
+                    type: string
+                  scopes:
+                    type: array
+                    items:
+                      type: string
   /v1/log:
     post:
       operationId: logAction
-      summary: Record an action and get an allowed/blocked decision.
+      summary: Record an action and get an allowed or blocked decision.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [agent_id, action]
+              required:
+                - agent_id
+                - action
               properties:
                 agent_id:
                   type: string
-                  description: The passport id returned by registerAgent.
+                  description: "The passport id returned by registerAgent."
                 action:
                   type: string
-                  description: A "verb:resource" string, e.g. "charge:payments".
+                  description: "A verb and resource string, for example charge:payments."
                 params:
                   type: object
                   additionalProperties: true
-                  description: Concrete details, e.g. {"amount": 320, "order": "PO-5582"}.
+                  description: "Concrete details of the action as a JSON object, for example an amount and an order number."
       responses:
         "200":
           description: Action recorded.
@@ -75,11 +80,19 @@ paths:
               schema:
                 type: object
                 properties:
-                  ok: { type: boolean }
-                  result: { type: string, enum: [allowed, blocked] }
-                  reason: { type: string }
-                  seq: { type: integer }
-                  hash: { type: string }
+                  ok:
+                    type: boolean
+                  result:
+                    type: string
+                    enum:
+                      - allowed
+                      - blocked
+                  reason:
+                    type: string
+                  seq:
+                    type: integer
+                  hash:
+                    type: string
 components:
   securitySchemes:
     bearerAuth:
