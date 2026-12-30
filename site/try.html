@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acta — agent demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500&family=DM+Sans:wght@400;500&family=DM+Mono&display=swap" rel="stylesheet">
+<style>
+ :root{--ink:#0a0a0b;--cream:#e6d6bd;--muted:#8c8578;--line:rgba(230,214,189,.14);--orange:#ff5a1f;--green:#9fb98a;--red:#d08b7e}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--ink);color:var(--cream);font-family:'DM Sans',system-ui,sans-serif;line-height:1.5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px}
+ .card{width:min(540px,100%)}
+ h1{font-family:'Quicksand',sans-serif;font-weight:500;font-size:28px;margin:0 0 6px}
+ p.sub{color:var(--muted);margin:0 0 26px;font-size:14px}
+ label{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+ input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--cream);padding:11px 2px;font-size:15px;font-family:inherit;margin-bottom:20px}
+ input:focus{outline:none;border-color:var(--orange)}
+ .row{display:flex;gap:12px}
+ button{background:var(--orange);border:0;color:var(--ink);font-weight:600;border-radius:999px;padding:12px 20px;font-size:15px;cursor:pointer;font-family:inherit}
+ button.ghost{background:transparent;border:1px solid var(--line);color:var(--cream)}
+ button:disabled{opacity:.5;cursor:default}
+ .out{margin-top:24px;border-top:1px solid var(--line);padding-top:20px;font-family:'DM Mono',monospace;font-size:14px;word-break:break-all;min-height:20px}
+ .pass{font-family:'Quicksand',sans-serif;font-size:32px;color:var(--orange);margin-top:6px}
+ .muted{color:var(--muted)} .green{color:var(--green)} .red{color:var(--red)}
+ .mono{font-family:'DM Mono',monospace}
+ .hide{display:none}
+ .note{font-size:12px;color:var(--muted);margin-top:20px;line-height:1.6}
+ a{color:var(--orange)}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Acta agent demo</h1>
+  <p class="sub">Mint a verifiable passport and log a scope-checked action — live, from your browser.</p>
+
+  <label>Your Acta API key</label>
+  <input id="key" type="password" placeholder="acta_sk_..." autocomplete="off">
+
+  <button id="reg">Register &amp; mint passport</button>
+  <div class="out" id="regout"></div>
+
+  <div id="actbox" class="hide">
+    <label style="margin-top:10px">Try an action</label>
+    <div class="row">
+      <input id="action" value="charge:payments" placeholder="verb:resource" style="flex:2">
+      <input id="amount" value="120" placeholder="amount" style="flex:1">
+    </div>
+    <button class="ghost" id="log">Log action</button>
+    <div class="out" id="logout"></div>
+  </div>
+
+  <p class="note">Your key stays in this browser — it is sent only to Acta, never stored. This is the exact pair of calls your own agent makes: <span class="mono">POST /v1/agents</span> then <span class="mono">POST /v1/log</span>. View source to copy it.</p>
+</div>
+
+<script>
+const API="https://acta-ledger.onrender.com";
+let passport=null;
+const $=s=>document.querySelector(s);
+const key=()=>$("#key").value.trim();
+
+$("#reg").onclick=async()=>{
+  const k=key(), o=$("#regout");
+  if(!k){o.innerHTML='<span class="red">Enter your Acta key first.</span>';return;}
+  o.innerHTML='<span class="muted">Registering… (if the server was asleep this first call can take ~50s)</span>';
+  $("#reg").disabled=true;
+  try{
+    const r=await fetch(API+"/v1/agents",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({name:"AtlasOps",owner:"Issac",scopes:["read:catalog","web:fetch","charge:payments <= $500"]})});
+    const d=await r.json();
+    if(!r.ok){o.innerHTML='<span class="red">Acta said: '+(d.error||("HTTP "+r.status))+'</span>';return;}
+    passport=d.id;
+    o.innerHTML='<div class="muted" style="font-size:11px;letter-spacing:.12em;text-transform:uppercase">Your passport</div><div class="pass">'+d.id+'</div>';
+    $("#actbox").classList.remove("hide");
+  }catch(e){o.innerHTML='<span class="red">Could not reach Acta: '+e.message+'</span>';}
+  finally{$("#reg").disabled=false;}
+};
+
+$("#log").onclick=async()=>{
+  const k=key(), o=$("#logout");
+  const action=$("#action").value.trim();
+  const amount=Number($("#amount").value)||undefined;
+  o.innerHTML='<span class="muted">Logging…</span>';
+  try{
+    const r=await fetch(API+"/v1/log",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({agent_id:passport,action,params:amount?{amount}:{}})});
+    const d=await r.json();
+    if(!r.ok){o.innerHTML='<span class="red">'+(d.error||("HTTP "+r.status))+'</span>';return;}
+    const cls=d.result==="allowed"?"green":"red";
+    o.innerHTML='<span class="'+cls+'">'+String(d.result||"").toUpperCase()+'</span> <span class="muted">'+(d.reason||"")+'</span>';
+  }catch(e){o.innerHTML='<span class="red">'+e.message+'</span>';}
+};
+</script>
+</body>
+</html>
