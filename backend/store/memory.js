@@ -67,7 +67,8 @@ export function createMemoryStore() {
     async getAccountByKeyHash(keyHash) {
       const k = keys.get(keyHash);
       if (!k || k.revoked_at) return null;
-      return accounts.get(k.account_id) || null;
+      const acct = accounts.get(k.account_id);
+      return acct ? { ...acct, keyId: k.id } : null;
     },
     async listKeys(accountId) {
       return [...keys.values()].filter((k) => k.account_id === accountId)
@@ -81,11 +82,12 @@ export function createMemoryStore() {
     },
     async listAgents(accountId) {
       return [...passports.values()].filter((p) => p.account_id === accountId)
-        .map((p) => ({ id: p.id, name: p.name, owner: p.owner, scopes: p.scopes, createdAt: p.createdAt }));
+        .map((p) => ({ id: p.id, name: p.name, owner: p.owner, scopes: p.scopes, createdAt: p.createdAt, keyId: p.key_id || null }));
     },
 
-    async putPassport(p, accountId = null) {
-      passports.set(p.id, { ...p, account_id: accountId });
+    async putPassport(p, accountId = null, keyId = null) {
+      const prev = passports.get(p.id);
+      passports.set(p.id, { ...p, account_id: accountId, key_id: keyId || (prev && prev.key_id) || null });
       if (!receipts.has(p.id)) receipts.set(p.id, []);
       return p;
     },

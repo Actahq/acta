@@ -69,10 +69,11 @@ app.use(express.static(join(__dirname, "public")));
 async function requireKey(req, res, next) {
   const key = (req.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!key) return res.status(401).json({ error: "missing API key" });
-  if (ADMIN_KEYS.has(key)) { req.account = { id: "admin", admin: true }; return next(); }
+  if (ADMIN_KEYS.has(key)) { req.account = { id: "admin", admin: true }; req.keyId = null; return next(); }
   const account = await store.getAccountByKeyHash(hashKey(key));
   if (!account) return res.status(401).json({ error: "invalid API key" });
   req.account = { id: account.id, name: account.name, admin: false };
+  req.keyId = account.keyId || null;
   next();
 }
 
@@ -281,7 +282,7 @@ app.post("/v1/agents", requireKey, async (req, res) => {
     scopes: b.scopes.map(String),
     publicKey: SERVER_PUBLIC_KEY_PEM,
     createdAt: new Date().toISOString(),
-  }, req.account.id);
+  }, req.account.id, req.keyId);
   res.status(201).json({ id, url: `/a/${id}`, scopes: b.scopes.map(String) });
 });
 

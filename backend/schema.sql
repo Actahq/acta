@@ -52,6 +52,10 @@ create table if not exists passports (
   published_at timestamptz not null default now()
 );
 
+-- The API key a passport was registered with, so the dashboard can show each
+-- minted passport next to its key.
+alter table passports add column if not exists key_id text;
+
 -- for a DB created before accounts existed:
 alter table passports add column if not exists account_id text;
 

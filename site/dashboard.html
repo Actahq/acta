@@ -370,13 +370,17 @@
       }
 
       async function loadKeys() {
-        const { keys } = await api("/v1/keys");
-        const active = keys.filter((k) => !k.revokedAt);
+        const [{ keys }, agentsRes] = await Promise.all([api("/v1/keys"), api("/v1/agents").catch(() => ({ agents: [] }))]);
         if (!keys.length) return ($("#keys-panel").innerHTML = `<div class="empty">No API keys yet. Create one to let your agent write to the ledger.</div>`);
-        $("#keys-panel").innerHTML = `<table><thead><tr><th>Name</th><th>Prefix</th><th>Created</th><th>Status</th><th></th></tr></thead><tbody>${
+        const byKey = {};
+        (agentsRes.agents || []).forEach((a) => { if (a.keyId) (byKey[a.keyId] = byKey[a.keyId] || []).push(a.id); });
+        $("#keys-panel").innerHTML = `<table><thead><tr><th>Name</th><th>Prefix</th><th>Passports minted</th><th>Created</th><th>Status</th><th></th></tr></thead><tbody>${
           keys.map((k) => `<tr>
             <td>${esc(k.name)}</td>
             <td class="mono muted">${esc(k.prefix || "")}…</td>
+            <td>${(byKey[k.id] && byKey[k.id].length)
+              ? byKey[k.id].map((id) => `<a class="mono" style="color:var(--orange)" href="./explorer?agent=${encodeURIComponent(id)}">${esc(id)}</a>`).join("<br>")
+              : '<span class="muted">—</span>'}</td>
             <td class="muted">${esc(fmtTs(k.createdAt))}</td>
             <td>${k.revokedAt ? '<span class="pill blocked">revoked</span>' : '<span class="pill allowed">active</span>'}</td>
             <td>${k.revokedAt ? "" : `<button class="btn sm revoke" data-id="${esc(k.id)}">Revoke</button>`}</td>

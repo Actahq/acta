@@ -83,11 +83,11 @@ export function createPostgresStore(connectionString) {
     },
     async getAccountByKeyHash(keyHash) {
       const { rows } = await pool.query(
-        `select a.id, a.name from accounts a join api_keys k on k.account_id = a.id
+        `select a.id, a.name, k.id as key_id from accounts a join api_keys k on k.account_id = a.id
          where k.key_hash = $1 and k.revoked_at is null`,
         [keyHash]
       );
-      return rows[0] || null;
+      return rows[0] ? { id: rows[0].id, name: rows[0].name, keyId: rows[0].key_id } : null;
     },
     async listKeys(accountId) {
       const { rows } = await pool.query(
@@ -104,20 +104,21 @@ export function createPostgresStore(connectionString) {
       return rowCount > 0;
     },
     async listAgents(accountId) {
-      const { rows } = await pool.query(`select raw from passports where account_id=$1 order by published_at desc`, [accountId]);
+      const { rows } = await pool.query(`select raw, key_id from passports where account_id=$1 order by published_at desc`, [accountId]);
       return rows.map((row) => {
         const p = JSON.parse(row.raw);
-        return { id: p.id, name: p.name, owner: p.owner, scopes: p.scopes, createdAt: p.createdAt };
+        return { id: p.id, name: p.name, owner: p.owner, scopes: p.scopes, createdAt: p.createdAt, keyId: row.key_id || null };
       });
     },
 
-    async putPassport(p, accountId = null) {
+    async putPassport(p, accountId = null, keyId = null) {
       await pool.query(
-        `insert into passports (id, name, owner, scopes, public_key, created_at, raw, account_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8)
+        `insert into passports (id, name, owner, scopes, public_key, created_at, raw, account_id, key_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
          on conflict (id) do update set name=$2, owner=$3, scopes=$4, public_key=$5, raw=$7,
-           account_id = coalesce(passports.account_id, $8)`,
-        [p.id, p.name, p.owner, JSON.stringify(p.scopes), p.publicKey, p.createdAt, JSON.stringify(p), accountId]
+           account_id = coalesce(passports.account_id, $8),
+           key_id = coalesce(passports.key_id, $9)`,
+        [p.id, p.name, p.owner, JSON.stringify(p.scopes), p.publicKey, p.createdAt, JSON.stringify(p), accountId, keyId]
       );
       return p;
     },
